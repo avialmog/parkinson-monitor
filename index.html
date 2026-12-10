@@ -95,9 +95,10 @@
   .dlg h3{margin:0 0 4px;font-size:15px}
   .dlg p{font-size:13px;color:var(--dim);margin:0 0 14px}
   label{display:block;font-size:12px;color:var(--dim);margin:12px 0 5px;font-weight:500}
-  input[type=text]{width:100%;background:#0a1118;border:1px solid var(--line);color:var(--txt);
+  input[type=text],input[type=url],input[type=password]{width:100%;background:#0a1118;
+    border:1px solid var(--line);color:var(--txt);
     border-radius:8px;padding:9px 11px;font:13px/1.4 inherit}
-  input[type=text]:focus,textarea:focus{outline:none;border-color:var(--acc)}
+  input:focus,textarea:focus{outline:none;border-color:var(--acc)}
   textarea{width:100%;background:#0a1118;border:1px solid var(--line);color:var(--txt);
     border-radius:8px;padding:10px 11px;font:13.5px/1.55 inherit;resize:vertical;min-height:84px}
   .ctxnote{font-size:11.5px;color:var(--ok);margin:8px 0 0}
@@ -113,7 +114,39 @@
   a.btn:hover{text-decoration:none}
   .row{display:flex;gap:8px;margin-top:16px}
   .row .btn{flex:1;text-align:center;padding:9px}
+  .row.wrap{flex-wrap:wrap;margin-top:8px}
+  .row.wrap .btn{flex:0 1 auto;padding:6px 10px;font-size:12px}
   .btn.pri{background:var(--acc);border-color:var(--acc);color:#06121f;font-weight:600}
+  /* ---- ידע מוטמע: נקרא בלי שום חיבור למודל ---- */
+  .kb{background:var(--panel);border:1px solid var(--line);border-radius:12px;
+    padding:13px 15px;margin-bottom:10px}
+  .kb>summary{cursor:pointer;font-size:14px;font-weight:600;color:var(--txt);
+    list-style:none;display:flex;gap:8px;align-items:flex-start}
+  .kb>summary::-webkit-details-marker{display:none}
+  .kb>summary::before{content:'▸';color:var(--acc);flex:none}
+  .kb[open]>summary::before{content:'▾'}
+  .kb .body{font-size:13.5px;line-height:1.72;color:var(--dim);margin-top:11px}
+  .kb .body p{margin:0 0 9px}
+  .kb .body b{color:var(--txt)}
+  .kb .body code{background:var(--panel2);padding:1px 5px;border-radius:4px;font-size:12px;
+    color:#9fd0ff}
+  .kb .body ul{margin:0 0 9px;padding-inline-start:20px}
+  .kb .body li{margin-bottom:4px}
+  .kb .body .flag{color:var(--warn);font-size:12.5px;border-inline-start:2px solid var(--warn);
+    padding-inline-start:9px;margin:10px 0 0}
+  /* ---- תשובה בזרימה מהשרת ---- */
+  #answerWrap{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
+  #answer{font-size:13.5px;line-height:1.72;color:var(--txt);white-space:pre-wrap;
+    max-height:320px;overflow-y:auto;background:#0a1118;border:1px solid var(--line);
+    border-radius:9px;padding:12px}
+  #answer:empty{display:none}
+  #answerMeta{font-size:11px;color:var(--faint);margin:7px 0 0}
+  #cfg{margin-top:14px;border-top:1px solid var(--line);padding-top:11px}
+  #cfg>summary{cursor:pointer;font-size:12px;color:var(--dim)}
+  #cfg[open]>summary{margin-bottom:4px}
+  select{width:100%;background:#0a1118;border:1px solid var(--line);color:var(--txt);
+    border-radius:8px;padding:9px 11px;font:13px/1.4 inherit}
+  .fld[hidden]{display:none}
   footer{max-width:960px;margin:0 auto;padding:24px 16px 40px;font-size:11.5px;color:var(--faint);
     border-top:1px solid var(--line);margin-top:30px}
 </style>
@@ -154,10 +187,58 @@
   <p id="askSub"></p>
   <textarea id="askq" rows="4"></textarea>
   <p class="ctxnote" id="askCtx"></p>
+
   <div class="row">
+    <button class="btn pri" id="asksend" hidden></button>
     <button class="btn" id="askcopy"></button>
-    <a class="btn pri" id="askopen" href="https://claude.ai/new" target="_blank" rel="noopener"></a>
+    <button class="btn" id="asklit"></button>
   </div>
+
+  <div id="answerWrap" hidden>
+    <div id="answer"></div>
+    <p id="answerMeta"></p>
+  </div>
+
+  <p class="asknote" id="askDestLab"></p>
+  <div class="row wrap" id="askDests"></div>
+
+  <details id="cfg">
+    <summary id="cfgSum"></summary>
+    <label id="cfgProvLab" for="cfgProv"></label>
+    <select id="cfgProv">
+      <option value="off"></option>
+      <option value="ollama"></option>
+      <option value="openai"></option>
+      <option value="worker"></option>
+    </select>
+    <p class="asknote" id="cfgHelp" style="border:0;padding-top:8px"></p>
+
+    <div class="fld" data-for="worker">
+      <label id="cfgUrlLab" for="cfgUrl"></label>
+      <input id="cfgUrl" type="url" autocomplete="off" spellcheck="false">
+      <label id="cfgPassLab" for="cfgPass"></label>
+      <input id="cfgPass" type="password" autocomplete="off">
+    </div>
+    <div class="fld" data-for="ollama openai">
+      <label id="cfgBaseLab" for="cfgBase"></label>
+      <input id="cfgBase" type="url" autocomplete="off" spellcheck="false">
+      <label id="cfgModelLab" for="cfgModel"></label>
+      <input id="cfgModel" type="text" autocomplete="off" spellcheck="false">
+    </div>
+    <div class="fld" data-for="openai">
+      <label id="cfgKeyLab" for="cfgKey"></label>
+      <input id="cfgKey" type="password" autocomplete="off">
+      <p id="cfgKeyWarn" style="font-size:11px;color:var(--warn);margin:6px 0 0"></p>
+    </div>
+
+    <div class="row">
+      <button class="btn pri" id="cfgSave"></button>
+      <button class="btn" id="cfgTest"></button>
+      <button class="btn" id="cfgClear"></button>
+    </div>
+    <p id="cfgState" style="font-size:11.5px;color:var(--faint);margin:9px 0 0"></p>
+  </details>
+
   <p class="asknote" id="askWhy"></p>
   <div id="askLogWrap">
     <label id="askLogLab"></label>
@@ -206,10 +287,34 @@ const I18N = {
     ntfyPh:'שם topic ייחודי, למשל parkinson-a7f3k9x2',
     ntfyHelp:'התקן את אפליקציית <a href="https://ntfy.sh/" target="_blank" rel="noopener">ntfy</a> (Android/iOS), הירשם לאותו topic, והסקריפט היומי ישלח לשם. <b>כל מי שיודע את שם ה-topic יכול לקרוא ולכתוב אליו</b> — בחר מחרוזת ארוכה ואקראית.',
     ask:'💬 שאל', askTitle:'שאל שאלה על המחקר',
-    askSub:'בונה פרומפט עם ההקשר של מה שאתה רואה כרגע — הקטגוריה, הפריטים על המסך, והשאלה שלך. מעתיק אותו, ואתה מדביק אותו ב-Claude.',
+    askSub:'שלוש דרכים, לפי מה שיש לך. <b>בלי שום חשבון:</b> הטאב «📖 מה שידוע» עונה על העיקר בלי אינטרנט ובלי מודל, וכפתור «חפש בספרות» שולח את השאלה ישר ל-Europe PMC. <b>עם עוזר AI כלשהו:</b> העתק פרומפט והדבק. <b>עם שרת משלך:</b> שאל כאן, התשובה מופיעה בדף.',
     askPh:'למשל: למה DRD2 מעולם לא הגיע לקליניקה? · מה ההבדל בין KL002 ל-ProSavin? · תסביר מה זה אוטורצפטור',
-    askWhy:'<b>למה לא צ\'אט ישר בדף?</b> הדף סטטי וה-repo ציבורי — מפתח API בתוכו היה נגנב תוך שעות. צ\'אט אמיתי דורש שרת ביניים שמחזיק את המפתח. ראה <code>docs/08-adding-a-backend.md</code>.',
-    askCopy:'העתק פרומפט', askCopied:'✓ הועתק — הדבק ב-Claude', askOpen:'פתח את Claude',
+    askWhy:'<b>למה צריך שרת ביניים כדי לשאול בדף?</b> הדף סטטי וה-repo ציבורי — מפתח API בתוכו היה נגנב תוך שעות. לכן המפתח יושב ב-Cloudflare Worker שרק אתה מפעיל, והדף לא נוגע בו. ראה <code>docs/08-adding-a-backend.md</code>.',
+    askCopy:'📋 העתק פרומפט', askCopied:'✓ הועתק — הדבק אצל העוזר',
+    askSend:'▸ שאל כאן', askSending:'…חושב', askLit:'🔎 חפש בספרות',
+    askDestLab:'<b>העתק קודם, ואז פתח אחד מאלה</b> — לכולם יש שימוש חינמי:',
+    kbFoot:'הפירוט המלא, עם מקורות, נמצא בתיקיית docs של הפרויקט. הדף הזה הוא התקציר.',
+    cfgSum:'⚙ מנוע התשובות — חבר מודל כדי לשאול בדף',
+    cfgProvLab:'מאיפה יבואו התשובות',
+    provOff:'כבוי — בלי שאילתות בדף',
+    provOllama:'מודל מקומי · Ollama (חינם, פרטי, בלי חשבון)',
+    provOpenai:'שירות תואם-OpenAI · ChatGPT / LM Studio / Groq / OpenRouter',
+    provWorker:'Cloudflare Worker שלי · Claude',
+    cfgHelpOff:'בחר מנוע כדי להפעיל את «שאל כאן». <b>כל ההגדרות נשמרות רק במכשיר הזה</b> (localStorage) ולא נשלחות לשום מקום.',
+    cfgHelpOllama:'<b>הדרך החינמית והפרטית.</b> המודל רץ אצלך במחשב, שום דבר לא יוצא לאינטרנט, אין חשבון ואין עלות. התקנה: הרץ <code>scripts/local-assistant.ps1</code> בפרויקט — הוא מתקין Ollama, מוריד מודל, ופותח אותו לדף הזה. <b>המחשב צריך להיות דלוק</b> כדי שזה יעבוד מהנייד.',
+    cfgHelpOpenai:'כל שירות שמדבר בפרוטוקול של OpenAI: <b>ChatGPT</b> (api.openai.com), <b>LM Studio</b> מקומי (localhost:1234/v1), <b>Groq</b> ו-<b>OpenRouter</b> (יש להם מודלים חינמיים). הדבק את כתובת הבסיס, שם המודל, והמפתח אם צריך.',
+    cfgHelpWorker:'ה-Worker שהקמת ב-Cloudflare. <b>מפתח ה-API לא נמצא כאן ולא בדף</b> — הוא יושב ב-Worker, וזו כל הסיבה שהוא קיים.',
+    cfgBaseLab:'כתובת בסיס', cfgModelLab:'שם המודל',
+    cfgKeyLab:'מפתח API (אם השירות דורש)',
+    cfgKeyWarn:'⚠ המפתח נשמר במכשיר הזה בלבד — אבל הוא נשלח ישירות מהדפדפן לשירות. אל תשתמש במפתח ללא תקרת הוצאה.',
+    cfgUrlLab:'כתובת ה-Worker', cfgPassLab:'סיסמת גישה (ACCESS_PASSPHRASE)',
+    cfgSave:'שמור', cfgTest:'בדוק', cfgClear:'מחק',
+    cfgOk:'✓ מחובר', cfgOff:'לא מחובר — «שאל כאן» מוסתר, שאר הדרכים עובדות',
+    cfgSaved:'✓ נשמר', cfgNeed:'צריך גם כתובת וגם סיסמה',
+    cfgBad:m=>`הבדיקה נכשלה: ${m}`, cfgGood:'✓ השרת עונה',
+    ansSearch:'…מחפש באינטרנט', ansTrunc:'⚠ התשובה נקטעה באורך המקסימלי',
+    ansRefusal:'המודל סירב לענות על זה. בנושאים ביולוגיים זה קורה — נסה לנסח את זה כשאלה על הספרות הקיימת.',
+    ansErr:m=>`שגיאה: ${m}`, ansMeta:(i,o)=>`${i} טוקנים נכנסו · ${o} יצאו`,
     askCtx:n=>`כולל הקשר: ${n} פריטים מהמסך`, askEmpty:'כתוב שאלה קודם',
     askLog:'שאלות שרשמת', askLogEmpty:'עוד לא רשמת שאלות', askClear:'נקה',
     test:'בדיקה', save:'שמור', sending:'שולח…', sent:'✓ נשלח', failed:'נכשל',
@@ -240,10 +345,34 @@ const I18N = {
     ntfyPh:'unique topic name, e.g. parkinson-a7f3k9x2',
     ntfyHelp:'Install the <a href="https://ntfy.sh/" target="_blank" rel="noopener">ntfy</a> app (Android/iOS), subscribe to the same topic, and the daily script will push there. <b>Anyone who knows the topic name can read and write to it</b> — pick a long random string.',
     ask:'💬 Ask', askTitle:'Ask a question about the research',
-    askSub:'Builds a prompt carrying the context of what you are looking at — the track, the items on screen, and your question. Copy it, then paste it into Claude.',
+    askSub:'Three routes, depending on what you have. <b>With no account at all:</b> the «📖 What is known» tab answers the substance with no model and no network, and «Search the literature» sends your question straight to Europe PMC. <b>With any AI assistant:</b> copy the prompt and paste it. <b>With your own server:</b> ask here and the answer appears in the page.',
     askPh:'e.g. Why did DRD2 never reach the clinic? · How does KL002 differ from ProSavin? · Explain what an autoreceptor is',
-    askWhy:'<b>Why not chat directly in the page?</b> The page is static and the repo is public — an API key inside it would be stolen within hours. Real chat needs an intermediary server holding the key. See <code>docs/08-adding-a-backend.md</code>.',
-    askCopy:'Copy prompt', askCopied:'✓ Copied — paste into Claude', askOpen:'Open Claude',
+    askWhy:'<b>Why does asking in the page need a server?</b> The page is static and the repo is public — an API key inside it would be stolen within hours. So the key lives in a Cloudflare Worker that only you run, and the page never touches it. See <code>docs/08-adding-a-backend.md</code>.',
+    askCopy:'📋 Copy prompt', askCopied:'✓ Copied — paste it to your assistant',
+    askSend:'▸ Ask here', askSending:'…thinking', askLit:'🔎 Search the literature',
+    askDestLab:'<b>Copy first, then open one of these</b> — all have free usage:',
+    kbFoot:'The full detail, with sources, is in the project’s docs folder. This page is the digest.',
+    cfgSum:'⚙ Answer engine — connect a model to ask in the page',
+    cfgProvLab:'Where answers come from',
+    provOff:'Off — no asking in the page',
+    provOllama:'Local model · Ollama (free, private, no account)',
+    provOpenai:'OpenAI-compatible service · ChatGPT / LM Studio / Groq / OpenRouter',
+    provWorker:'My Cloudflare Worker · Claude',
+    cfgHelpOff:'Pick an engine to enable «Ask here». <b>Every setting is stored on this device only</b> (localStorage) and goes nowhere else.',
+    cfgHelpOllama:'<b>The free, private route.</b> The model runs on your own machine, nothing leaves for the internet, no account and no cost. Setup: run <code>scripts/local-assistant.ps1</code> in the project — it installs Ollama, pulls a model, and opens it to this page. <b>Your machine must be on</b> for this to work from the phone.',
+    cfgHelpOpenai:'Any service speaking OpenAI’s protocol: <b>ChatGPT</b> (api.openai.com), local <b>LM Studio</b> (localhost:1234/v1), <b>Groq</b> and <b>OpenRouter</b> (both have free models). Paste the base URL, the model name, and a key if one is needed.',
+    cfgHelpWorker:'The Worker you deployed on Cloudflare. <b>The API key is not here and not in the page</b> — it lives in the Worker, which is the entire reason it exists.',
+    cfgBaseLab:'Base URL', cfgModelLab:'Model name',
+    cfgKeyLab:'API key (if the service needs one)',
+    cfgKeyWarn:'⚠ The key is stored on this device only — but it is sent straight from the browser to the service. Do not use a key without a spending cap.',
+    cfgUrlLab:'Worker URL', cfgPassLab:'Access passphrase (ACCESS_PASSPHRASE)',
+    cfgSave:'Save', cfgTest:'Test', cfgClear:'Clear',
+    cfgOk:'✓ connected', cfgOff:'not connected — «Ask here» is hidden, the other routes work',
+    cfgSaved:'✓ saved', cfgNeed:'Needs both a URL and a passphrase',
+    cfgBad:m=>`Test failed: ${m}`, cfgGood:'✓ the server responds',
+    ansSearch:'…searching the web', ansTrunc:'⚠ answer cut off at the length limit',
+    ansRefusal:'The model declined this one. That happens on biological topics — try phrasing it as a question about the published literature.',
+    ansErr:m=>`Error: ${m}`, ansMeta:(i,o)=>`${i} tokens in · ${o} out`,
     askCtx:n=>`Includes context: ${n} items on screen`, askEmpty:'Write a question first',
     askLog:'Questions you logged', askLogEmpty:'No questions logged yet', askClear:'Clear',
     test:'Test', save:'Save', sending:'Sending…', sent:'✓ Sent', failed:'Failed',
@@ -264,6 +393,169 @@ const L = v => (v && typeof v === 'object' && !Array.isArray(v)) ? (v[lang] ?? v
 const EPMC = 'https://www.ebi.ac.uk/europepmc/webservices/rest/search';
 const CTG  = 'https://clinicaltrials.gov/api/v2/studies';
 const OALX = 'https://api.openalex.org/works';
+
+/* ---- ידע מוטמע בדף ----
+   נקרא בלי חשבון, בלי מפתח, בלי מודל — ובלי אינטרנט אחרי טעינה ראשונה.
+   זה מה שהפרויקט מצא עד כה, מתוך docs/00..08. */
+const KB = [
+  { q:{ he:'מה קורה בפרקינסון, בשורה אחת?',
+        en:'What happens in Parkinson’s, in one line?' },
+    a:{ he:`<p>קבוצת תאים קטנה בגזע המוח (<b>substantia nigra</b>) מייצרת <b>דופמין</b> ושולחת אותו לאזור שמנהל תנועה. בפרקינסון התאים האלה מתים בהדרגה. עד שהתסמינים מופיעים, בדרך כלל כבר אבדו <b>50–70%</b> מהם.</p>
+<p>הדופמין לא רק "נוכח" — הוא מגיע <b>במנות מדויקות, בתזמון מדויק</b>. זה ההבדל שחוזר בכל עמוד כאן.</p>`,
+       en:`<p>A small group of cells in the brainstem (the <b>substantia nigra</b>) makes <b>dopamine</b> and delivers it to the region that runs movement. In Parkinson’s those cells die off gradually. By the time symptoms appear, typically <b>50–70%</b> are already gone.</p>
+<p>Dopamine is not merely "present" — it arrives in <b>precise amounts, with precise timing</b>. That distinction recurs on every page here.</p>` } },
+
+  { q:{ he:'מה L-DOPA עושה, ולמה זה נשחק?',
+        en:'What does L-DOPA do, and why does it wear off?' },
+    a:{ he:`<p>L-DOPA הוא חומר הגלם שממנו מייצרים דופמין. כמוסה דרך הפה מעלה את הרמה בכל המוח — וזה עובד, לפעמים שנים.</p>
+<p>הבעיה היא שזה <b>אספקה, לא בקרה</b>. הכמוסה לא יודעת מתי אתה רוצה לזוז. לכן עם הזמן מופיעים:</p>
+<ul><li><b>תנודות ON/OFF</b> — חלונות של תנועה טובה וחלונות של קיפאון</li>
+<li><b>דיסקינזיה</b> (LID) — תנועות בלתי נשלטות, כשהרמה גבוהה מדי</li></ul>
+<p>כל מה שבפרויקט הזה מנסה לענות על שאלה אחת: <b>איך נותנים דופמין עם בקרה, ולא רק באספקה.</b></p>`,
+       en:`<p>L-DOPA is the raw material dopamine is made from. An oral pill raises the level across the brain — and it works, sometimes for years.</p>
+<p>The problem is that it is <b>supply, not control</b>. The pill does not know when you want to move. So over time you get:</p>
+<ul><li><b>ON/OFF fluctuations</b> — windows of good movement and windows of freezing</li>
+<li><b>Dyskinesia</b> (LID) — involuntary movements, when the level runs too high</li></ul>
+<p>Everything in this project answers one question: <b>how do you deliver dopamine with control, not just with supply.</b></p>` } },
+
+  { q:{ he:'פס הייצור של דופמין — ארבעה עובדים',
+        en:'The dopamine production line — four workers' },
+    a:{ he:`<p>כדי שתא ייצר דופמין ויוכל להשתמש בו, צריכים ארבעה שלבים:</p>
+<ul>
+<li><code>GCH1</code> — מייצר את <b>BH4</b>, חומר עזר. בלעדיו העובד הבא כמעט לא עובד. זה הצוואר הצר.</li>
+<li><code>TH</code> — הופך <b>טירוזין → L-DOPA</b>. השלב קובע הקצב.</li>
+<li><code>AADC</code> — הופך <b>L-DOPA → דופמין</b>.</li>
+<li><code>VMAT2</code> — <b>אורז</b> את הדופמין בשקיקים, כדי שישוחרר במנות ולא יישפך.</li>
+</ul>
+<p class="flag">ההבדל הקריטי: תא <b>שמייצר</b> דופמין הוא לא נוירון דופמינרגי <b>מתפקד</b>. הראשון הוא מפעל, השני הוא מפעל + מחסן + שעון + בלמים.</p>`,
+       en:`<p>For a cell to make dopamine and actually use it, four steps are needed:</p>
+<ul>
+<li><code>GCH1</code> — makes <b>BH4</b>, a cofactor. Without it the next worker barely functions. This is the bottleneck.</li>
+<li><code>TH</code> — converts <b>tyrosine → L-DOPA</b>. The rate-limiting step.</li>
+<li><code>AADC</code> — converts <b>L-DOPA → dopamine</b>.</li>
+<li><code>VMAT2</code> — <b>packages</b> dopamine into vesicles, so it is released in doses rather than leaking out.</li>
+</ul>
+<p class="flag">The critical distinction: a cell that <b>makes</b> dopamine is not a <b>functioning</b> dopaminergic neuron. The first is a factory; the second is a factory plus a warehouse, a clock and brakes.</p>` } },
+
+  { q:{ he:'מה כבר נוסה על בני אדם, ומה קרה',
+        en:'What has already been tried in humans, and what happened' },
+    a:{ he:`<p><b>AADC לבד</b> — ההצלחה הגדולה ביותר עד כה. בטוח, עם שיפור נמדד. אבל החולה עדיין <b>תלוי בכמוסות</b>: הגן רק הופך את L-DOPA יותר טוב במקום הנכון.</p>
+<p><b>TH+AADC+GCH1</b> (ProSavin) — השילוש המלא. בטוח, אבל השיפור <b>צנוע</b>.</p>
+<p><b>AXO-Lenti-PD</b> — אותו רעיון בגרסה חזקה יותר, שנבנתה בדיוק כדי להגביר את התועלת. <b>הופסק.</b></p>
+<p class="flag">וזו המסקנה החשובה: אם הגדלת הייצור לא עזרה, <b>החסם הוא לא כמות הדופמין</b>. ל-KL002 יש כרגע שני ניסויים שמנסים את אותו שילוש בווקטור אחר — אם זה יעבוד, החסם ב-ProSavin היה מסירה ולא רעיון.</p>`,
+       en:`<p><b>AADC alone</b> — the biggest success so far. Safe, with measurable improvement. But the patient <b>still depends on pills</b>: the gene only converts L-DOPA better, in the right place.</p>
+<p><b>TH+AADC+GCH1</b> (ProSavin) — the full triple. Safe, but the benefit was <b>modest</b>.</p>
+<p><b>AXO-Lenti-PD</b> — the same idea at higher potency, built specifically to raise the benefit. <b>Terminated.</b></p>
+<p class="flag">That is the important conclusion: if raising production did not help, <b>the barrier is not the amount of dopamine</b>. KL002 now has two trials retrying the same triple in a different vector — if that works, ProSavin’s barrier was delivery, not the idea.</p>` } },
+
+  { q:{ he:'🔑 התגלית המרכזית: הבלם החסר',
+        en:'🔑 The central finding: the missing brake' },
+    a:{ he:`<p>יש <b>ניסוי טבעי</b> שכבר רץ בכל חולה שלוקח L-DOPA, ואף אחד לא תכנן אותו.</p>
+<p>נוירונים <b>סרוטונרגיים</b> נושאים מטבעם גם <code>AADC</code> וגם <code>VMAT2</code>. כלומר יש להם את שני השלבים האחרונים של פס הייצור. כשנותנים L-DOPA, הם הופכים אותו לדופמין, אורזים אותו, <b>ומשחררים אותו</b> — נוירון שלם, עם שלוחות לאזור הנכון.</p>
+<p>והתוצאה? <b>דיסקינזיה.</b> זה בדיוק המקור שלה.</p>
+<p>למה? כי חסר להם מה שיש לנוירון דופמינרגי בריא — <b>שלושה בלמים</b>:</p>
+<ul><li><code>DRD2</code> — אוטורצפטור: התא "מרגיש" את הדופמין שהוא עצמו שחרר ומאט</li>
+<li><code>DAT</code> — שאיבה חזרה פנימה, מנקה את העודף</li>
+<li>משוב על <b>הקצה N של TH</b> — דופמין עוצר את הייצור של עצמו</li></ul>
+<p class="flag">ועכשיו הנקודה החדה: <b>הקונסטרוקטים הקליניים השתמשו ב-TH מקוצר שממנו הוסר הקצה הזה בכוונה</b> — ולא כללו את שני הבלמים האחרים. כלומר בנו מפעל, והסירו ממנו את הווסת.</p>
+<p>Sellnow ושותפיו (2019) ביטאו <code>DRD2</code> באופן מלאכותי בגרעין הרפה של חולדות — והדיסקינזיה נחסמה. ההוכחה קיימת.</p>`,
+       en:`<p>There is a <b>natural experiment</b> already running in every patient on L-DOPA, and nobody designed it.</p>
+<p><b>Serotonergic</b> neurons natively carry both <code>AADC</code> and <code>VMAT2</code> — the last two steps of the production line. Given L-DOPA, they convert it to dopamine, package it, <b>and release it</b> — a whole neuron, with projections to the right region.</p>
+<p>And the result? <b>Dyskinesia.</b> That is precisely where it comes from.</p>
+<p>Why? Because they lack what a healthy dopaminergic neuron has — <b>three brakes</b>:</p>
+<ul><li><code>DRD2</code> — the autoreceptor: the cell senses the dopamine it just released and slows down</li>
+<li><code>DAT</code> — reuptake, clearing the excess</li>
+<li>Feedback onto <b>TH’s N-terminal domain</b> — dopamine shuts down its own production</li></ul>
+<p class="flag">And here is the sharp point: <b>the clinical constructs used a truncated TH with that domain deliberately removed</b> — and included neither of the other two brakes. They built the factory and took out the governor.</p>
+<p>Sellnow et al. (2019) expressed <code>DRD2</code> ectopically in the rat dorsal raphe — and dyskinesia was blocked. The proof exists.</p>` } },
+
+  { q:{ he:'אז למה DRD2 לא הגיע לקליניקה?',
+        en:'So why did DRD2 never reach the clinic?' },
+    a:{ he:`<p>כי <b>הגרסה התרופתית של אותו מכניזם כבר נכשלה בבני אדם.</b></p>
+<p><b>Sarizotan</b> נכשל בשני ניסויי Phase 3, ובמינון גבוה <b>החמיר</b> את התפקוד המוטורי והגדיל זמן OFF. Eltoprazine הגיע ל-Phase 2a בלבד, עם חלון צר.</p>
+<p>המלכוד: אם הנוירונים הסרוטונרגיים תורמים דופמין שנותן גם <b>תועלת</b>, דיכוי שלהם מוריד את שניהם יחד.</p>
+<p>והקטלני ביותר: המחברים עצמם מודים שהפער בין הגישה שלהם לאגוניסטים <i>"is unclear"</i>, כי שתיהן <i>"conceivably evoke the same mechanism"</i>. <b>הם לא יודעים להסביר למה שלהם יעבוד</b> — ואין סיפור לספר למשקיע או לרגולטור.</p>
+<p>ועוד שלושה חסמים, שכל אחד מספיק לבדו:</p>
+<ul><li><b>אי-הפיכות</b> — תרופה מפסיקים; AAV בגזע המוח לא. הפיכות ומינון לא נבדקו כלל</li>
+<li><b>מנע, לא טיפול</b> — נבדק רק <i>לפני</i> התפתחות הדיסקינזיה. כלומר הזרקה בלתי-הפיכה לחולה שעוד לא חלה בה</li>
+<li><b>יעד בגזע המוח</b> — ה-DRN, לא הפוטמן. 21% מהחיות נפסלו על ביטוי לא מספק, והפרומוטר לא היה ספציפי</li></ul>
+<p>וגם: <b>מצב רוח ודיכאון לא נבדקו כלל</b> — בהתערבות קבועה במערכת הסרוטונין, ודיכאון הוא מהתסמינים הנפוצים בפרקינסון.</p>`,
+       en:`<p>Because <b>the drug version of the same mechanism already failed in humans.</b></p>
+<p><b>Sarizotan</b> failed two Phase 3 trials and at high dose <b>worsened</b> motor function and increased OFF time. Eltoprazine reached only Phase 2a, with a narrow window.</p>
+<p>The trap: if serotonergic neurons contribute dopamine that also delivers <b>benefit</b>, suppressing them lowers both together.</p>
+<p>And the decisive part: the authors themselves concede the discrepancy with the agonists <i>"is unclear"</i>, since both <i>"conceivably evoke the same mechanism"</i>. <b>They cannot explain why theirs would work</b> — so there is no story to tell an investor or a regulator.</p>
+<p>Plus three further barriers, each sufficient alone:</p>
+<ul><li><b>Irreversibility</b> — a drug can be stopped; AAV in the brainstem cannot. Reversibility and dosing were never tested</li>
+<li><b>Prevention, not treatment</b> — tested only <i>before</i> dyskinesia developed. That means an irreversible injection into a patient who does not yet have the problem</li>
+<li><b>A brainstem target</b> — the DRN, not the putamen. 21% of animals were excluded for insufficient expression, and the promoter was not cell-type specific</li></ul>
+<p>And: <b>mood and depression were never assessed</b> — in a permanent intervention in the serotonin system, where depression is among the most common symptoms of Parkinson’s.</p>` } },
+
+  { q:{ he:'מה זה כימוגנטיקה, ולמה 2026 היא נקודת מפנה',
+        en:'What chemogenetics is, and why 2026 is the turning point' },
+    a:{ he:`<p>במקום לבנות בלם ביולוגי קבוע — מכניסים <b>מתג שאתה מפעיל מבחוץ</b>.</p>
+<p>הרכיב נקרא <code>hM4Di</code>: קולטן מתוכנן שלא מגיב לשום דבר בגוף, אלא רק לתרופה אחת במינון זעיר (קלוזפין). מזריקים את הגן פעם אחת, ואחר כך <b>הכמוסה היא הווסת</b> — יותר כמוסה, יותר דיכוי; בלי כמוסה, שום דבר.</p>
+<p>זה עונה בדיוק על החסם שהרג את DRD2: <b>אי-הפיכות</b>. כאן יש מינון, ויש כיבוי.</p>
+<p>בשנת 2026 נפתחים שלושה ניסויים קליניים כאלה. אחרי עשרים שנה שבהן התחום ניסה "לייצר יותר", <b>הוא עובר לנסות "לשלוט".</b></p>`,
+       en:`<p>Instead of building a permanent biological brake — you install a <b>switch you operate from outside</b>.</p>
+<p>The effector is called <code>hM4Di</code>: an engineered receptor that responds to nothing in the body except one drug at an ultra-low dose (clozapine). The gene goes in once, and from then on <b>the pill is the governor</b> — more pill, more suppression; no pill, nothing.</p>
+<p>That answers exactly the barrier that killed DRD2: <b>irreversibility</b>. Here there is a dose, and there is an off-switch.</p>
+<p>Three such clinical trials open in 2026. After twenty years of trying to "produce more", <b>the field is moving to trying to "control".</b></p>` } },
+
+  { q:{ he:'תאי גזע — המתחרה האמיתי',
+        en:'Stem cells — the real competitor' },
+    a:{ he:`<p>במקום לשנות תאים קיימים — <b>לשתול תאים חדשים</b>, שגודלו במעבדה להיות נוירונים דופמינרגיים אמיתיים.</p>
+<p>היתרון עצום: תא כזה מגיע עם <b>הכול</b> — פס ייצור, אחסון, שלוחות, ושלושת הבלמים. לא צריך להרכיב אותו מגנים בודדים.</p>
+<p>הקושי: ניתוח שתילה, הישרדות התאים, ודיכוי חיסוני. אבל זו כרגע הגישה שהכי קרובה ל"נוירון מתפקד" ולא ל"תא שמייצר".</p>
+<p class="flag">אם אתה שואל איפה הכי סביר שתהיה פריצת דרך — כאן ובכימוגנטיקה, לא בהוספת גנים נוספים לפס הייצור.</p>`,
+       en:`<p>Instead of modifying existing cells — <b>transplant new ones</b>, grown in the lab into genuine dopaminergic neurons.</p>
+<p>The advantage is enormous: such a cell arrives with <b>everything</b> — production line, storage, projections, and all three brakes. You do not have to assemble it from individual genes.</p>
+<p>The difficulty: transplant surgery, cell survival, and immunosuppression. But this is currently the approach closest to a "functioning neuron" rather than a "producing cell".</p>
+<p class="flag">If you are asking where a breakthrough is most likely — here and in chemogenetics, not in adding further genes to the production line.</p>` } },
+
+  { q:{ he:'⚠ שלוש פעמים שטעיתי — והתבנית שיצאה מזה',
+        en:'⚠ Three times I was wrong — and the pattern that came out of it' },
+    a:{ he:`<p>זה חלק מהמידע, לא הערת שוליים:</p>
+<ul>
+<li>חשבתי ש-<code>VMAT2</code> נשכח ואף אחד לא ניסה. <b>הוא נוסה</b> פרה-קלינית, גבר בשתי השוואות ישירות, ואף רשום בפטנט. זה פער <b>תרגום</b>, לא פער ידע.</li>
+<li>כתבתי ש-GDNF "נכשל ומת". <b>REGENERATE-PD הוא Phase 2 פעיל</b>, עם ביקורת ניתוח מדומה.</li>
+<li>חשבתי ש-<code>DRD2</code> הוא פער לא מנוצל. <b>הוא מבוי סתום מתועד היטב</b> (ראה למעלה).</li>
+</ul>
+<p class="flag">ההכללה, וזה הדבר השימושי ביותר בדף הזה: <b>כשרעיון פשוט ומשכנע לא נוסה אחרי עשרים שנה ומיליארדים — בדרך כלל מישהו ניסה גרסה קלה שלו ונכשל.</b> הספרות שומרת כשלונות, רק לא באותם מאמרים שבהם שומרים הצלחות. לכן על כל רעיון חדש, <b>השאלה הראשונה היא "למה לא?", לא "איך?".</b></p>`,
+       en:`<p>This is part of the information, not a footnote:</p>
+<ul>
+<li>I thought <code>VMAT2</code> had been forgotten and never tried. <b>It was tried</b> preclinically, won two head-to-head comparisons, and is even patented. That is a <b>translational</b> gap, not a knowledge gap.</li>
+<li>I wrote that GDNF "failed and died". <b>REGENERATE-PD is an active Phase 2</b>, with a sham-surgery control.</li>
+<li>I thought <code>DRD2</code> was an unexploited gap. <b>It is a well-documented dead end</b> (above).</li>
+</ul>
+<p class="flag">The generalization, and the most useful thing on this page: <b>when a simple, convincing idea has not been tried after twenty years and billions of dollars, usually someone tried a milder version of it and it failed.</b> The literature keeps its failures — just not in the same papers that keep its successes. So for any new idea, <b>the first question is "why not?", not "how?".</b></p>` } },
+
+  { q:{ he:'מילון מונחים',
+        en:'Glossary' },
+    a:{ he:`<ul>
+<li><b>AAV / לנטי-וירוס</b> — "המשאית" שמכניסה גן לתא. ל-AAV יש תקרת מטען (~4.7kb), ולכן אי אפשר לדחוס אליו כמה גנים בלי מחיר.</li>
+<li><b>וקטור</b> — אותה משאית, במינוח מקצועי.</li>
+<li><b>פרומוטר</b> — "המפסק" שקובע באילו תאים הגן יידלק. פרומוטר לא ספציפי = הגן נדלק גם איפה שלא התכוונת.</li>
+<li><b>אוטורצפטור</b> — חיישן שהתא מפנה אל עצמו, כדי למדוד מה הוא עצמו שחרר.</li>
+<li><b>דיסקינזיה (LID)</b> — תנועות בלתי נשלטות שנגרמות מהטיפול, לא מהמחלה.</li>
+<li><b>ON / OFF</b> — חלונות שבהם התרופה עובדת ושבהם היא לא.</li>
+<li><b>Phase 1 / 2 / 3</b> — בטיחות / האם יש סימן לתועלת / האם זה באמת עובד מול ביקורת. רוב הכשלונות ב-Phase 3.</li>
+<li><b>ניתוח מדומה (sham)</b> — ביקורת שבה החולה עובר את הניתוח בלי לקבל את הטיפול. חיוני בפרקינסון, כי אפקט הפלצבו שם חזק במיוחד.</li>
+<li><b>ריפרוגרמינג</b> — להפוך תא מסוג אחד לסוג אחר, בלי לשתול תא חדש.</li>
+<li><b>פרה-קליני</b> — כל מה שלפני בני אדם: תרביות, חולדות, קופים.</li>
+</ul>`,
+       en:`<ul>
+<li><b>AAV / lentivirus</b> — the "truck" that carries a gene into a cell. AAV has a cargo ceiling (~4.7kb), so several genes cannot be packed in without a cost.</li>
+<li><b>Vector</b> — the same truck, in professional terms.</li>
+<li><b>Promoter</b> — the "switch" deciding in which cells the gene turns on. A non-specific promoter means the gene also turns on where you did not intend.</li>
+<li><b>Autoreceptor</b> — a sensor a cell points at itself, to measure what it just released.</li>
+<li><b>Dyskinesia (LID)</b> — involuntary movements caused by the treatment, not the disease.</li>
+<li><b>ON / OFF</b> — windows in which the medication works and in which it does not.</li>
+<li><b>Phase 1 / 2 / 3</b> — safety / any sign of benefit / does it really work against a control. Most failures happen in Phase 3.</li>
+<li><b>Sham surgery</b> — a control in which the patient undergoes the operation without receiving the treatment. Essential in Parkinson’s, where the placebo effect is unusually strong.</li>
+<li><b>Reprogramming</b> — turning one cell type into another, without transplanting a new cell.</li>
+<li><b>Preclinical</b> — everything before humans: cultures, rats, monkeys.</li>
+</ul>` } },
+];
 
 /* ---- רשימת מעקב: הניסויים שקובעים את התחום ---- */
 const WATCH = [
@@ -304,6 +596,9 @@ const WATCH = [
 
 /* ---- מסלולי המעקב: ממופים לשש השכבות ב-docs/05 ---- */
 const TRACKS = [
+  { id:'know', name:{he:'📖 מה שידוע',en:'📖 What is known'}, kb:true,
+    lead:{ he:'כל מה שהפרויקט מצא עד כה, בשפה פשוטה. <b>נקרא בלי חשבון, בלי מפתח ובלי מודל</b> — ועובד גם בלי אינטרנט אחרי טעינה אחת. לחץ על שאלה כדי לפתוח.',
+           en:'Everything the project has found so far, in plain language. <b>Readable with no account, no key and no model</b> — and works offline after one load. Tap a question to open it.' } },
   { id:'watch', name:{he:'★ רשימת מעקב',en:'★ Watchlist'}, watch:true,
     lead:{he:'הניסויים שהתוצאות שלהם יקבעו את התחום, עם הסיבה שכל אחד חשוב. מתעדכן חי מ-ClinicalTrials.gov.',
           en:'The trials whose results will decide the field, each with the reason it matters. Live from ClinicalTrials.gov.'} },
@@ -529,6 +824,18 @@ async function render(id) {
     return h;
   };
 
+  if (tr.kb) {
+    // ידע מוטמע — אפס רשת, אפס מודל. תמיד נגיש.
+    html += KB.map(e =>
+      `<details class="kb"><summary>${esc(L(e.q))}</summary>
+        <div class="body">${L(e.a)}</div></details>`).join('');
+    html += `<p class="note" style="margin-top:14px">${T().kbFoot}</p>`;
+    $('#out').innerHTML = html;
+    $('#status').textContent = t.updated;
+    paintTabs();
+    return;
+  }
+
   if (tr.watch) {
     const w = await Promise.allSettled([getWatch()]);
     html += section(t.secWatch, w[0], 'trial', 'ClinicalTrials.gov');
@@ -591,11 +898,30 @@ function applyLang() {
   $('#save').textContent      = t.save;
   $('#askbtn').textContent    = t.ask;
   $('#askTitle').textContent  = t.askTitle;
-  $('#askSub').textContent    = t.askSub;
+  $('#askSub').innerHTML      = t.askSub;
   $('#askq').placeholder      = t.askPh;
   $('#askWhy').innerHTML      = t.askWhy;
   $('#askcopy').textContent   = t.askCopy;
-  $('#askopen').textContent   = t.askOpen;
+  $('#asksend').textContent   = t.askSend;
+  $('#asklit').textContent    = t.askLit;
+  $('#askDestLab').innerHTML  = t.askDestLab;
+  $('#cfgSum').textContent    = t.cfgSum;
+  $('#cfgProvLab').textContent = t.cfgProvLab;
+  $('#cfgProv').options[0].textContent = t.provOff;
+  $('#cfgProv').options[1].textContent = t.provOllama;
+  $('#cfgProv').options[2].textContent = t.provOpenai;
+  $('#cfgProv').options[3].textContent = t.provWorker;
+  $('#cfgUrlLab').textContent   = t.cfgUrlLab;
+  $('#cfgPassLab').textContent  = t.cfgPassLab;
+  $('#cfgBaseLab').textContent  = t.cfgBaseLab;
+  $('#cfgModelLab').textContent = t.cfgModelLab;
+  $('#cfgKeyLab').textContent   = t.cfgKeyLab;
+  $('#cfgKeyWarn').textContent  = t.cfgKeyWarn;
+  $('#cfgSave').textContent     = t.cfgSave;
+  $('#cfgTest').textContent     = t.cfgTest;
+  $('#cfgClear').textContent    = t.cfgClear;
+  syncCfgFields();
+  paintAskState();
   $('#footSrc').innerHTML =
     `${t.srcIntro}
      <a href="https://clinicaltrials.gov/" target="_blank" rel="noopener">ClinicalTrials.gov</a> ·
@@ -655,8 +981,48 @@ $('#dlg').addEventListener('click', e => { if (e.target === $('#dlg')) $('#dlg')
 const LS_ASKED = 'pdmon.asked.v1';
 const asked = () => { try { return JSON.parse(localStorage.getItem(LS_ASKED) || '[]'); } catch { return []; } };
 
-/* ההקשר שהפרומפט נושא: הקטגוריה הנוכחית + מה שמוצג על המסך */
-function buildPrompt(q) {
+/* רקע הפרויקט. ב-Worker זה יושב בצד השרת; למודל מקומי או לשירות תואם-OpenAI
+   אין שרת שיחזיק אותו, ולכן הוא נשלח מכאן. אין בו סוד — רק מסגור. */
+const BACKGROUND = [
+  `You are helping with a literature-research project on gene therapy for Parkinson's disease:`,
+  `specifically, which gene combinations could make cells produce dopamine in a regulated way.`,
+  `The output is literature analysis and hypothesis generation, in the style of a review paper.`,
+  ``,
+  `Hard boundary you keep even if asked otherwise: no construct designs, vector engineering`,
+  `specifications, promoter/capsid recipes, dosing or laboratory protocols. Discuss the published`,
+  `record and what it implies. Going from a literature hypothesis to an experiment requires a`,
+  `preclinical team, an ethics committee and a regulator; there is no shortcut.`,
+  ``,
+  `What the project has established, which you may rely on and should correct if wrong:`,
+  `- The chain is GCH1 (makes the BH4 cofactor) -> TH (tyrosine to L-DOPA) -> AADC (L-DOPA to`,
+  `  dopamine) -> VMAT2 (vesicular packaging).`,
+  `- AADC alone is the most successful clinical approach but still needs oral L-DOPA. TH+AADC+GCH1`,
+  `  (ProSavin) was safe but modest; the higher-potency AXO-Lenti-PD was terminated, which argues`,
+  `  the barrier is not production volume. KL002 is retrying the triple in a different vector.`,
+  `- Central finding: serotonergic neurons natively carry AADC and VMAT2, so they already convert`,
+  `  L-DOPA to dopamine, store it and release it — and the result is L-DOPA-induced dyskinesia,`,
+  `  because they lack autoregulation. A healthy dopaminergic neuron has three brakes: the DRD2`,
+  `  autoreceptor, DAT reuptake, and dopamine feedback onto TH's N-terminal domain. Clinical`,
+  `  constructs used a truncated TH with that domain deliberately removed, and included neither`,
+  `  of the other two.`,
+  `- Sellnow et al. 2019 expressed DRD2 ectopically in rat dorsal raphe and blocked dyskinesia.`,
+  `  That direction is nonetheless a documented dead end for the clinic: sarizotan, the drug`,
+  `  version of the same mechanism, failed two Phase 3 trials and worsened motor function at high`,
+  `  dose, and the authors concede the discrepancy "is unclear" since both "conceivably evoke the`,
+  `  same mechanism". Open question: whether the therapeutic window exists at all.`,
+  `- Three chemogenetic trials (hM4Di + ultra-low-dose clozapine) open in 2026 — a control answer.`,
+  `- Pattern worth applying: three times a gap that looked unexplored turned out to be a documented`,
+  `  dead end (VMAT2, GDNF, DRD2). When a simple idea has not been tried in twenty years, look`,
+  `  first for why not, not for how.`,
+  ``,
+  `Answer with citations the reader can verify, naming first author and year. Flag where evidence`,
+  `is contested, thin or from a single lab. Say plainly if the framing in the question is wrong.`,
+  `Mark your own speculation as speculation. Answer in the language of the question; in Hebrew,`,
+  `keep gene and drug names in Latin script.`,
+].join('\n');
+
+/* ההקשר: הקטגוריה הנוכחית + מה שמוצג על המסך ברגע זה */
+function contextBlock() {
   const tr = TRACKS.find(t => t.id === active);
   const cards = [...document.querySelectorAll('#out .card')].slice(0, 25).map(c => {
     const title = c.querySelector('.ttl')?.textContent.trim() || '';
@@ -664,44 +1030,290 @@ function buildPrompt(q) {
     return `- ${title}\n  (${meta})`;
   });
   const leadText = (L(tr.lead) || '').replace(/<[^>]+>/g, '');
-
   return [
-    `I am researching gene therapy for Parkinson's disease — specifically gene combinations`,
-    `that could make cells produce dopamine in a regulated way. This is literature research`,
-    `for understanding, not a plan to perform any laboratory work.`,
-    ``,
-    `My question:`,
-    q.trim(),
-    ``,
-    `--- Context: what I am currently looking at ---`,
     `Research track: ${L(tr.name)}`,
     `Track framing: ${leadText}`,
-    ``,
-    cards.length ? `Items on screen (${cards.length}):\n${cards.join('\n')}` : `(no items loaded)`,
-    ``,
-    `--- Background from my project so far ---`,
-    `The dopamine synthesis chain is GCH1 (makes the BH4 cofactor) -> TH (tyrosine to L-DOPA)`,
-    `-> AADC (L-DOPA to dopamine) -> VMAT2 (vesicular packaging).`,
-    `Clinical history: AADC alone is the most successful approach but still needs oral L-DOPA.`,
-    `TH+AADC+GCH1 (ProSavin) was safe but modest; the higher-potency version AXO-Lenti-PD was`,
-    `terminated, which argues the barrier is not production volume. KL002 is now retrying the`,
-    `same triple in a different vector.`,
-    `My central finding: serotonergic neurons natively carry AADC and VMAT2, so they already`,
-    `convert L-DOPA to dopamine, store it and release it — and the result is L-DOPA-induced`,
-    `dyskinesia, because they lack dopamine autoregulation. A healthy dopaminergic neuron has`,
-    `three brakes: the DRD2 autoreceptor, DAT reuptake, and dopamine feedback onto TH's`,
-    `N-terminal domain. Clinical constructs used a truncated TH with that domain deliberately`,
-    `removed, and included neither of the other two. Sellnow et al. 2019 expressed DRD2`,
-    `ectopically in rat dorsal raphe and blocked dyskinesia. Three chemogenetic trials`,
-    `(hM4Di + ultra-low-dose clozapine) open in 2026, which is also a control-layer answer.`,
-    ``,
-    `Please answer with citations I can verify, flag where the evidence is contested or thin,`,
-    `and tell me plainly if my framing above is wrong.`,
+    cards.length ? `\nItems on screen (${cards.length}):\n${cards.join('\n')}` : `(no items loaded)`,
   ].join('\n');
 }
 
+/* הפרומפט להעתקה: עומד בפני עצמו, לכל עוזר שהוא */
+function buildPrompt(q) {
+  return `${BACKGROUND}\n\nMy question:\n${q.trim()}\n\n`
+       + `--- Context: what I am looking at in the app right now ---\n${contextBlock()}`;
+}
+
+/* ---------- מנוע התשובות: שלושה ספקים, אותו ממשק ---------- */
+const LS_AI = 'pdmon.ai.v1';
+const AI_DEFAULTS = {
+  off:    {},
+  ollama: { base:'http://localhost:11434', model:'llama3.1:8b' },
+  openai: { base:'https://api.openai.com/v1', model:'gpt-4o-mini' },
+  worker: { url:'', pass:'' },
+};
+let AI = (() => {
+  try { return { prov:'off', ...JSON.parse(localStorage.getItem(LS_AI) || '{}') }; }
+  catch { return { prov:'off' }; }
+})();
+const aiOn = () => AI.prov && AI.prov !== 'off';
+
+/** קורא גוף תשובה שורה-שורה או פריים-פריים, בלי להחזיק הכול בזיכרון. */
+async function* chunks(resp, sep) {
+  const rd = resp.body.getReader(), dec = new TextDecoder();
+  let buf = '';
+  for (;;) {
+    const { value, done } = await rd.read();
+    if (done) break;
+    buf += dec.decode(value, { stream:true });
+    let i;
+    while ((i = buf.indexOf(sep)) >= 0) {
+      const piece = buf.slice(0, i); buf = buf.slice(i + sep.length);
+      if (piece.trim()) yield piece;
+    }
+  }
+  if (buf.trim()) yield buf;
+}
+
+async function failText(resp) {
+  let m = `HTTP ${resp.status}`;
+  try {
+    const b = await resp.text();
+    const j = JSON.parse(b);
+    m = j.error?.message || j.error || j.message || b.slice(0, 200) || m;
+  } catch { /* גוף לא-JSON: משאירים את הקוד */ }
+  return String(m);
+}
+
+/** מריץ שאלה מול הספק הנבחר. onDelta לכל קטע טקסט, onStat לאירועי ביניים. */
+async function askStream(q, { onDelta, onStat, signal }) {
+  const ctx = contextBlock();
+
+  if (AI.prov === 'worker') {
+    const resp = await fetch(AI.url.replace(/\/+$/, '') + '/ask', {
+      method:'POST', signal,
+      headers:{ 'content-type':'application/json', 'x-pd-pass':AI.pass },
+      body: JSON.stringify({ question:q, context:ctx }),
+    });
+    if (!resp.ok) throw new Error(await failText(resp));
+    for await (const frame of chunks(resp, '\n\n')) {
+      let ev = 'message', data = '';
+      for (const line of frame.split('\n')) {
+        if (line.startsWith('event:')) ev = line.slice(6).trim();
+        else if (line.startsWith('data:')) data += line.slice(5).trim();
+      }
+      let d = {}; try { d = JSON.parse(data); } catch { continue; }
+      if (ev === 'delta') onDelta(d.t || '');
+      else if (ev === 'status') onStat(d.s);
+      else if (ev === 'refusal') throw new Error('__refusal__');
+      else if (ev === 'error') throw new Error(d.msg || 'worker error');
+      else if (ev === 'done') onStat('done', d);
+    }
+    return;
+  }
+
+  if (AI.prov === 'ollama') {
+    // Ollama מחזיר NDJSON, שורה לכל טוקן
+    const resp = await fetch(AI.base.replace(/\/+$/, '') + '/api/chat', {
+      method:'POST', signal,
+      headers:{ 'content-type':'application/json' },
+      body: JSON.stringify({
+        model: AI.model, stream:true,
+        messages:[ { role:'system', content:BACKGROUND },
+                   { role:'user', content:`${q}\n\n--- What I am looking at right now ---\n${ctx}` } ],
+      }),
+    });
+    if (!resp.ok) throw new Error(await failText(resp));
+    for await (const line of chunks(resp, '\n')) {
+      let d; try { d = JSON.parse(line); } catch { continue; }
+      if (d.error) throw new Error(d.error);
+      if (d.message?.content) onDelta(d.message.content);
+      if (d.done) onStat('done', { in:d.prompt_eval_count, out:d.eval_count });
+    }
+    return;
+  }
+
+  // תואם-OpenAI: ChatGPT, LM Studio, Groq, OpenRouter, llama.cpp…
+  const resp = await fetch(AI.base.replace(/\/+$/, '') + '/chat/completions', {
+    method:'POST', signal,
+    headers:{ 'content-type':'application/json',
+              ...(AI.key ? { authorization:'Bearer ' + AI.key } : {}) },
+    body: JSON.stringify({
+      model: AI.model, stream:true, stream_options:{ include_usage:true },
+      messages:[ { role:'system', content:BACKGROUND },
+                 { role:'user', content:`${q}\n\n--- What I am looking at right now ---\n${ctx}` } ],
+    }),
+  });
+  if (!resp.ok) throw new Error(await failText(resp));
+  for await (const frame of chunks(resp, '\n\n')) {
+    for (const line of frame.split('\n')) {
+      if (!line.startsWith('data:')) continue;
+      const payload = line.slice(5).trim();
+      if (payload === '[DONE]') return;
+      let d; try { d = JSON.parse(payload); } catch { continue; }
+      if (d.error) throw new Error(d.error.message || 'service error');
+      const txt = d.choices?.[0]?.delta?.content;
+      if (txt) onDelta(txt);
+      if (d.usage) onStat('done', { in:d.usage.prompt_tokens, out:d.usage.completion_tokens });
+    }
+  }
+}
+
+let inflight = null;
+
+async function runAsk() {
+  const q = $('#askq').value.trim(), t = T();
+  if (!q) { flash('#asksend', t.askEmpty, t.askSend); return; }
+  if (inflight) { inflight.abort(); inflight = null; return; }
+
+  logQuestion(q);
+  $('#answerWrap').hidden = false;
+  $('#answer').textContent = '';
+  $('#answerMeta').textContent = '';
+  $('#asksend').textContent = t.askSending;
+  $('#asksend').classList.add('on');
+
+  const ctl = new AbortController();
+  inflight = ctl;
+  try {
+    await askStream(q, {
+      signal: ctl.signal,
+      onDelta: txt => {
+        const a = $('#answer');
+        const atBottom = a.scrollHeight - a.scrollTop - a.clientHeight < 40;
+        a.textContent += txt;
+        if (atBottom) a.scrollTop = a.scrollHeight;   // לא נלחם בגלילה של הקורא
+      },
+      onStat: (s, d) => {
+        if (s === 'search')    $('#answerMeta').textContent = T().ansSearch;
+        if (s === 'truncated') $('#answerMeta').textContent = T().ansTrunc;
+        if (s === 'done' && d) $('#answerMeta').textContent = T().ansMeta(d.in ?? '?', d.out ?? '?');
+      },
+    });
+  } catch (e) {
+    if (e.name === 'AbortError') { /* המשתמש עצר */ }
+    else if (e.message === '__refusal__') $('#answerMeta').textContent = T().ansRefusal;
+    else $('#answerMeta').textContent = T().ansErr(e.message);
+  } finally {
+    inflight = null;
+    $('#asksend').textContent = T().askSend;
+    $('#asksend').classList.remove('on');
+  }
+}
+
+function flash(sel, msg, back, ms = 2200) {
+  $(sel).textContent = msg;
+  setTimeout(() => { $(sel).textContent = back; }, ms);
+}
+
+function logQuestion(q) {
+  const list = asked();
+  list.push({ q, at:new Date().toISOString().slice(0, 16).replace('T', ' '),
+              track:L(TRACKS.find(x => x.id === active).name) });
+  try { localStorage.setItem(LS_ASKED, JSON.stringify(list.slice(-50))); } catch {}
+  renderAskLog();
+}
+
+/* ---------- יעדים חינמיים: העתק כאן, הדבק שם ---------- */
+const DESTS = [
+  { n:'ChatGPT',    u:'https://chatgpt.com/' },
+  { n:'Claude',     u:'https://claude.ai/new' },
+  { n:'Gemini',     u:'https://gemini.google.com/app' },
+  { n:'Perplexity', u:'https://www.perplexity.ai/' },
+  { n:'Copilot',    u:'https://copilot.microsoft.com/' },
+  { n:'Le Chat',    u:'https://chat.mistral.ai/chat' },
+  { n:'DeepSeek',   u:'https://chat.deepseek.com/' },
+];
+
+/* ---------- הגדרות הספק ---------- */
+function syncCfgFields() {
+  const p = $('#cfgProv').value, t = T();
+  document.querySelectorAll('#cfg .fld').forEach(f =>
+    f.hidden = !f.dataset.for.split(' ').includes(p));
+  $('#cfgHelp').innerHTML =
+    p === 'ollama' ? t.cfgHelpOllama :
+    p === 'openai' ? t.cfgHelpOpenai :
+    p === 'worker' ? t.cfgHelpWorker : t.cfgHelpOff;
+  const d = AI_DEFAULTS[p] || {};
+  if (!$('#cfgBase').value  && d.base)  $('#cfgBase').value  = d.base;
+  if (!$('#cfgModel').value && d.model) $('#cfgModel').value = d.model;
+}
+
+function loadCfgFields() {
+  $('#cfgProv').value  = AI.prov || 'off';
+  $('#cfgUrl').value   = AI.url   || '';
+  $('#cfgPass').value  = AI.pass  || '';
+  $('#cfgBase').value  = AI.base  || '';
+  $('#cfgModel').value = AI.model || '';
+  $('#cfgKey').value   = AI.key   || '';
+  syncCfgFields();
+}
+
+function saveCfg() {
+  const p = $('#cfgProv').value, t = T();
+  const next = { prov:p };
+  if (p === 'worker') {
+    next.url = $('#cfgUrl').value.trim();
+    next.pass = $('#cfgPass').value;
+    if (!next.url || !next.pass) { flash('#cfgSave', t.cfgNeed, t.cfgSave, 2600); return false; }
+  } else if (p !== 'off') {
+    next.base = $('#cfgBase').value.trim() || AI_DEFAULTS[p].base;
+    next.model = $('#cfgModel').value.trim() || AI_DEFAULTS[p].model;
+    next.key = $('#cfgKey').value;
+  }
+  AI = next;
+  try { localStorage.setItem(LS_AI, JSON.stringify(AI)); } catch {}
+  paintAskState();
+  return true;
+}
+
+function paintAskState() {
+  const t = T();
+  $('#asksend').hidden = !aiOn();
+  $('#cfgState').textContent = aiOn()
+    ? `${t.cfgOk} · ${AI.prov === 'worker' ? 'Cloudflare Worker' : AI.model}`
+    : t.cfgOff;
+}
+
+$('#cfgProv').onchange = syncCfgFields;
+$('#cfgSave').onclick  = () => { if (saveCfg()) flash('#cfgSave', T().cfgSaved, T().cfgSave); };
+$('#cfgClear').onclick = () => {
+  AI = { prov:'off' };
+  try { localStorage.removeItem(LS_AI); } catch {}
+  loadCfgFields(); paintAskState();
+};
+$('#cfgTest').onclick = async () => {
+  if (!saveCfg() || !aiOn()) return;
+  const t = T(), back = t.cfgTest;
+  $('#cfgTest').textContent = '…';
+  try {
+    // בדיקה זולה: /health ל-Worker, רשימת מודלים לשאר
+    const u = AI.prov === 'worker' ? AI.url.replace(/\/+$/, '') + '/health'
+            : AI.prov === 'ollama' ? AI.base.replace(/\/+$/, '') + '/api/tags'
+            : AI.base.replace(/\/+$/, '') + '/models';
+    const r = await fetch(u, { headers: AI.key ? { authorization:'Bearer ' + AI.key } : {} });
+    if (!r.ok) throw new Error(await failText(r));
+    $('#cfgState').textContent = t.cfgGood;
+  } catch (e) {
+    $('#cfgState').textContent = t.cfgBad(e.message);
+  }
+  $('#cfgTest').textContent = back;
+};
+
+$('#asksend').onclick = runAsk;
+$('#asklit').onclick = () => {
+  const q = $('#askq').value.trim(), t = T();
+  if (!q) { flash('#asklit', t.askEmpty, t.askLit); return; }
+  // בלי שום מודל: השאלה הולכת ישר לספרות
+  window.open('https://europepmc.org/search?query=' + encodeURIComponent(q), '_blank', 'noopener');
+  logQuestion(q);
+};
+
 $('#askbtn').onclick = () => {
   renderAskLog();
+  loadCfgFields();
+  paintAskState();
+  $('#askDests').innerHTML = DESTS.map(d =>
+    `<a class="btn" href="${d.u}" target="_blank" rel="noopener">${esc(d.n)} ↗</a>`).join('');
   $('#askCtx').textContent = T().askCtx(document.querySelectorAll('#out .card').length);
   $('#askdlg').showModal();
   $('#askq').focus();
@@ -720,21 +1332,16 @@ function renderAskLog() {
 
 $('#askcopy').onclick = async () => {
   const q = $('#askq').value.trim(), t = T();
-  if (!q) { $('#askcopy').textContent = t.askEmpty; setTimeout(() => $('#askcopy').textContent = T().askCopy, 2000); return; }
+  if (!q) { flash('#askcopy', t.askEmpty, t.askCopy); return; }
   const prompt = buildPrompt(q);
   try {
     await navigator.clipboard.writeText(prompt);
-    $('#askcopy').textContent = t.askCopied;
   } catch {
-    // clipboard refused: fall back to selecting the text so the viewer can copy it
+    // הדפדפן סירב ללוח: מסמנים את הטקסט כדי שאפשר יהיה להעתיק ביד
     $('#askq').value = prompt; $('#askq').select();
-    $('#askcopy').textContent = t.askCopied;
   }
-  const list = asked();
-  list.push({ q, at: new Date().toISOString().slice(0, 16).replace('T', ' '), track: L(TRACKS.find(x => x.id === active).name) });
-  try { localStorage.setItem(LS_ASKED, JSON.stringify(list.slice(-50))); } catch {}
-  renderAskLog();
-  setTimeout(() => $('#askcopy').textContent = T().askCopy, 3000);
+  flash('#askcopy', t.askCopied, t.askCopy, 3000);
+  logQuestion(q);
 };
 
 $('#askclear').onclick = () => {
