@@ -219,6 +219,10 @@
       <label id="cfgPassLab" for="cfgPass"></label>
       <input id="cfgPass" type="password" autocomplete="off">
     </div>
+    <div class="fld" data-for="openai">
+      <label id="cfgPreLab"></label>
+      <div class="row wrap" id="cfgPresets"></div>
+    </div>
     <div class="fld" data-for="ollama openai">
       <label id="cfgBaseLab" for="cfgBase"></label>
       <input id="cfgBase" type="url" autocomplete="off" spellcheck="false">
@@ -312,6 +316,8 @@ const I18N = {
     cfgOk:'✓ מחובר', cfgOff:'לא מחובר — «שאל כאן» מוסתר, שאר הדרכים עובדות',
     cfgSaved:'✓ נשמר', cfgNeed:'צריך גם כתובת וגם סיסמה',
     cfgBad:m=>`הבדיקה נכשלה: ${m}`, cfgGood:'✓ השרת עונה',
+    cfgPreLab:'קיצורי דרך', cfgPreSet:n=>`מולא עבור ${n} — עכשיו «שמור»`,
+    cfgNoModel:(m,l)=>`השרת עונה, אבל «${m}» לא ברשימת המודלים שלו. זמינים: ${l}`,
     ansSearch:'…מחפש באינטרנט', ansTrunc:'⚠ התשובה נקטעה באורך המקסימלי',
     ansRefusal:'המודל סירב לענות על זה. בנושאים ביולוגיים זה קורה — נסה לנסח את זה כשאלה על הספרות הקיימת.',
     ansErr:m=>`שגיאה: ${m}`, ansMeta:(i,o)=>`${i} טוקנים נכנסו · ${o} יצאו`,
@@ -370,6 +376,8 @@ const I18N = {
     cfgOk:'✓ connected', cfgOff:'not connected — «Ask here» is hidden, the other routes work',
     cfgSaved:'✓ saved', cfgNeed:'Needs both a URL and a passphrase',
     cfgBad:m=>`Test failed: ${m}`, cfgGood:'✓ the server responds',
+    cfgPreLab:'Shortcuts', cfgPreSet:n=>`Filled in for ${n} — now «Save»`,
+    cfgNoModel:(m,l)=>`The server responds, but «${m}» is not in its model list. Available: ${l}`,
     ansSearch:'…searching the web', ansTrunc:'⚠ answer cut off at the length limit',
     ansRefusal:'The model declined this one. That happens on biological topics — try phrasing it as a question about the published literature.',
     ansErr:m=>`Error: ${m}`, ansMeta:(i,o)=>`${i} tokens in · ${o} out`,
@@ -917,6 +925,7 @@ function applyLang() {
   $('#cfgModelLab').textContent = t.cfgModelLab;
   $('#cfgKeyLab').textContent   = t.cfgKeyLab;
   $('#cfgKeyWarn').textContent  = t.cfgKeyWarn;
+  $('#cfgPreLab').textContent   = t.cfgPreLab;
   $('#cfgSave').textContent     = t.cfgSave;
   $('#cfgTest').textContent     = t.cfgTest;
   $('#cfgClear').textContent    = t.cfgClear;
@@ -1274,6 +1283,28 @@ function paintAskState() {
     : t.cfgOff;
 }
 
+/* קיצורי דרך לשירותים הנפוצים. שמות המודלים של השירותים משתנים מדי כמה חודשים,
+   ולכן «בדוק» שולף את הרשימה החיה במקום להסתמך על מה שכתוב כאן. */
+const PRESETS = [
+  { n:'Groq',       base:'https://api.groq.com/openai/v1',  model:'llama-3.3-70b-versatile' },
+  { n:'OpenRouter', base:'https://openrouter.ai/api/v1',    model:'meta-llama/llama-3.3-70b-instruct:free' },
+  { n:'ChatGPT',    base:'https://api.openai.com/v1',       model:'gpt-4o-mini' },
+  { n:'LM Studio',  base:'http://localhost:1234/v1',        model:'local-model' },
+];
+
+function paintPresets() {
+  $('#cfgPresets').innerHTML = PRESETS.map((p, i) =>
+    `<button class="btn" type="button" data-p="${i}">${esc(p.n)}</button>`).join('');
+}
+$('#cfgPresets').addEventListener('click', e => {
+  const b = e.target.closest('button[data-p]');
+  if (!b) return;
+  const p = PRESETS[+b.dataset.p];
+  $('#cfgBase').value = p.base;
+  $('#cfgModel').value = p.model;
+  $('#cfgState').textContent = T().cfgPreSet(p.n);
+});
+
 $('#cfgProv').onchange = syncCfgFields;
 $('#cfgSave').onclick  = () => { if (saveCfg()) flash('#cfgSave', T().cfgSaved, T().cfgSave); };
 $('#cfgClear').onclick = () => {
@@ -1292,7 +1323,15 @@ $('#cfgTest').onclick = async () => {
             : AI.base.replace(/\/+$/, '') + '/models';
     const r = await fetch(u, { headers: AI.key ? { authorization:'Bearer ' + AI.key } : {} });
     if (!r.ok) throw new Error(await failText(r));
-    $('#cfgState').textContent = t.cfgGood;
+    const d = await r.json();
+    // שמות מודלים משתנים אצל השירותים; מראים את הרשימה החיה כדי לא לנחש
+    const names = AI.prov === 'ollama' ? (d.models || []).map(m => m.name)
+                : AI.prov === 'openai' ? (d.data || []).map(m => m.id) : [];
+    if (names.length && !names.includes(AI.model)) {
+      $('#cfgState').textContent = t.cfgNoModel(AI.model, names.slice(0, 6).join(', '));
+    } else {
+      $('#cfgState').textContent = names.length ? `${t.cfgGood} · ${AI.model}` : t.cfgGood;
+    }
   } catch (e) {
     $('#cfgState').textContent = t.cfgBad(e.message);
   }
@@ -1310,6 +1349,7 @@ $('#asklit').onclick = () => {
 
 $('#askbtn').onclick = () => {
   renderAskLog();
+  paintPresets();
   loadCfgFields();
   paintAskState();
   $('#askDests').innerHTML = DESTS.map(d =>
