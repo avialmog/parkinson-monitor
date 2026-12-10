@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0f14">
+<title>Parkinson Research Monitor</title>
+<link rel="manifest" href="manifest.json">
+<style>
+  :root{
+    --bg:#0b0f14; --panel:#131a23; --panel2:#1a2430; --line:#263241;
+    --txt:#e6edf5; --dim:#93a4b8; --faint:#64748b;
+    --acc:#4aa3ff; --ok:#3ddc97; --warn:#ffb84d; --bad:#ff6b6b; --new:#c084fc;
+    --r:12px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;background:var(--bg);color:var(--txt);
+    font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    padding-bottom:env(safe-area-inset-bottom)}
+  a{color:var(--acc);text-decoration:none}
+  a:hover{text-decoration:underline}
+  code{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:.88em;
+    background:#0a1220;border:1px solid var(--line);border-radius:5px;padding:1px 5px;color:#8fd3ff}
+
+  header{position:sticky;top:0;z-index:20;background:rgba(11,15,20,.93);
+    backdrop-filter:blur(12px);border-bottom:1px solid var(--line);
+    padding:calc(12px + env(safe-area-inset-top)) 16px 0}
+  .brand{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+  h1{font-size:17px;margin:0;font-weight:650;letter-spacing:-.2px}
+  .sub{font-size:12px;color:var(--faint)}
+  .tabs{display:flex;gap:6px;overflow-x:auto;padding:12px 0 0;margin:0 -16px;
+    padding-inline:16px;scrollbar-width:none}
+  .tabs::-webkit-scrollbar{display:none}
+  .tab{flex:0 0 auto;background:transparent;border:1px solid var(--line);color:var(--dim);
+    padding:7px 13px;border-radius:999px;font-size:13px;cursor:pointer;white-space:nowrap;
+    font-family:inherit;transition:.15s}
+  .tab:hover{color:var(--txt);border-color:#38475a}
+  .tab[aria-selected="true"]{background:var(--acc);border-color:var(--acc);color:#06121f;font-weight:600}
+  .tab .n{opacity:.65;font-size:11px;margin-inline-start:4px}
+  .bar{display:flex;gap:8px;align-items:center;padding:10px 0 12px;flex-wrap:wrap;font-size:12px}
+  .btn{background:var(--panel2);border:1px solid var(--line);color:var(--dim);padding:6px 11px;
+    border-radius:8px;cursor:pointer;font-size:12px;font-family:inherit;transition:.15s}
+  .btn:hover{color:var(--txt);border-color:#38475a}
+  .btn.on{background:rgba(74,163,255,.14);border-color:var(--acc);color:#9fd0ff}
+  .spacer{flex:1}
+
+  main{max-width:960px;margin:0 auto;padding:16px}
+  .lead{background:var(--panel);border:1px solid var(--line);border-inline-start:3px solid var(--acc);
+    border-radius:var(--r);padding:13px 15px;margin:0 0 18px;font-size:13.5px;color:var(--dim)}
+  .lead b{color:var(--txt)}
+
+  h2.sec{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:var(--faint);
+    margin:26px 0 10px;font-weight:600;display:flex;align-items:center;gap:9px}
+  h2.sec::after{content:"";flex:1;height:1px;background:var(--line)}
+
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);
+    padding:14px 16px;margin-bottom:10px;transition:.15s}
+  .card:hover{border-color:#324457}
+  .card.fresh{border-inline-start:3px solid var(--new)}
+  .ttl{font-size:14.5px;font-weight:600;line-height:1.45;margin:0 0 7px;color:var(--txt)}
+  .ttl a{color:inherit}
+  .meta{font-size:11.5px;color:var(--faint);display:flex;gap:7px;flex-wrap:wrap;align-items:center}
+  .meta .sep{opacity:.4}
+  .why{font-size:12.5px;color:#9fd0ff;margin-top:8px;background:rgba(74,163,255,.07);
+    border-inline-start:2px solid rgba(74,163,255,.45);border-radius:0 6px 6px 0;padding:6px 10px}
+  .why b{color:#d6ebff}
+  .abs{font-size:13px;color:var(--dim);margin-top:9px;display:none;
+    border-top:1px solid var(--line);padding-top:9px}
+  .card.open .abs{display:block}
+  .more{background:none;border:none;color:var(--acc);font-size:11.5px;cursor:pointer;
+    padding:0;margin-top:7px;font-family:inherit}
+
+  .pill{display:inline-block;font-size:10.5px;padding:2px 7px;border-radius:999px;
+    border:1px solid;font-weight:600;letter-spacing:.02em}
+  .p-new{color:var(--new);border-color:rgba(192,132,252,.45);background:rgba(192,132,252,.1)}
+  .p-rec{color:var(--ok);border-color:rgba(61,220,151,.4);background:rgba(61,220,151,.1)}
+  .p-act{color:var(--acc);border-color:rgba(74,163,255,.4);background:rgba(74,163,255,.1)}
+  .p-done{color:var(--faint);border-color:var(--line)}
+  .p-stop{color:var(--bad);border-color:rgba(255,107,107,.4);background:rgba(255,107,107,.1)}
+  .p-soon{color:var(--warn);border-color:rgba(255,184,77,.4);background:rgba(255,184,77,.1)}
+  .p-ph{color:var(--dim);border-color:var(--line);background:var(--panel2)}
+
+  .note{color:var(--faint);font-size:12.5px;padding:14px;text-align:center}
+  .err{color:var(--warn);font-size:12.5px;background:rgba(255,184,77,.07);
+    border:1px solid rgba(255,184,77,.25);border-radius:8px;padding:10px 13px;margin-bottom:10px}
+  .skel{height:74px;background:linear-gradient(90deg,var(--panel) 25%,var(--panel2) 50%,var(--panel) 75%);
+    background-size:200% 100%;animation:sh 1.3s infinite;border-radius:var(--r);margin-bottom:10px}
+  @keyframes sh{0%{background-position:200% 0}100%{background-position:-200% 0}}
+
+  dialog{background:var(--panel);color:var(--txt);border:1px solid var(--line);border-radius:14px;
+    padding:0;max-width:480px;width:calc(100vw - 32px)}
+  dialog::backdrop{background:rgba(0,0,0,.65);backdrop-filter:blur(3px)}
+  .dlg{padding:18px}
+  .dlg h3{margin:0 0 4px;font-size:15px}
+  .dlg p{font-size:13px;color:var(--dim);margin:0 0 14px}
+  label{display:block;font-size:12px;color:var(--dim);margin:12px 0 5px;font-weight:500}
+  input[type=text]{width:100%;background:#0a1118;border:1px solid var(--line);color:var(--txt);
+    border-radius:8px;padding:9px 11px;font:13px/1.4 inherit}
+  input[type=text]:focus{outline:none;border-color:var(--acc)}
+  .row{display:flex;gap:8px;margin-top:16px}
+  .row .btn{flex:1;text-align:center;padding:9px}
+  .btn.pri{background:var(--acc);border-color:var(--acc);color:#06121f;font-weight:600}
+  footer{max-width:960px;margin:0 auto;padding:24px 16px 40px;font-size:11.5px;color:var(--faint);
+    border-top:1px solid var(--line);margin-top:30px}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <h1>Parkinson Research Monitor</h1>
+    <span class="sub">ספרות + ניסויים קליניים · חי</span>
+  </div>
+  <div class="tabs" id="tabs" role="tablist"></div>
+  <div class="bar">
+    <button class="btn" id="refresh">↻ רענון</button>
+    <button class="btn" id="markread">סמן הכל כנקרא</button>
+    <button class="btn" id="notifbtn">🔔 התראות</button>
+    <span class="spacer"></span>
+    <span class="sub" id="status"></span>
+  </div>
+</header>
+
+<main>
+  <p class="lead" id="lead"></p>
+  <div id="out"></div>
+</main>
+
+<footer>
+  ארבעה מקורות:
+  <a href="https://clinicaltrials.gov/" target="_blank" rel="noopener">ClinicalTrials.gov</a> ·
+  <a href="https://europepmc.org/" target="_blank" rel="noopener">Europe PMC</a> (ספרות) ·
+  Europe PMC <code>SRC:PPR</code> (preprints מ-bioRxiv/medRxiv) ·
+  <a href="https://openalex.org/" target="_blank" rel="noopener">OpenAlex</a> (כיסוי רחב + ציטוטים).
+  שאילתות מתבצעות מהדפדפן, ללא שרת ביניים.
+  OpenAlex ללא מפתח API חולק תקציב יומי לפי כתובת IP, ולכן עשוי להיכשל — שאר המקורות ממשיכים לעבוד. סימון <span class="pill p-new">חדש</span> מתבסס על
+  <code>localStorage</code> במכשיר הזה.
+  <br><br>
+  <b>לא ייעוץ רפואי.</b> כלי מעקב אחרי ספרות מחקרית. ניסויים קליניים רשומים הם מידע ציבורי;
+  השתתפות בניסוי היא החלטה רפואית שנעשית עם רופא.
+</footer>
+
+<dialog id="dlg"><div class="dlg">
+  <h3>התראות לנייד</h3>
+  <p>שתי שכבות, שונות לגמרי:</p>
+  <label>1 · התראות דפדפן — עובדות רק כשהאפליקציה פתוחה</label>
+  <button class="btn" id="askperm" style="width:100%;padding:9px">בקש הרשאה</button>
+  <label for="ntfy">2 · ntfy.sh — דחיפה אמיתית גם כשסגור</label>
+  <input type="text" id="ntfy" placeholder="שם topic ייחודי, למשל parkinson-a7f3k9x2" autocomplete="off">
+  <p style="margin:7px 0 0;font-size:11.5px">
+    התקן את אפליקציית <a href="https://ntfy.sh/" target="_blank" rel="noopener">ntfy</a>
+    (Android/iOS), הירשם לאותו topic, והסקריפט היומי ישלח לשם.
+    <b>כל מי שיודע את שם ה-topic יכול לקרוא ולכתוב אליו</b> — בחר מחרוזת ארוכה ואקראית.
+  </p>
+  <div class="row">
+    <button class="btn" id="test">בדיקה</button>
+    <button class="btn pri" id="save">שמור</button>
+  </div>
+</div></dialog>
+
+<script>
+const EPMC = 'https://www.ebi.ac.uk/europepmc/webservices/rest/search';
+const CTG  = 'https://clinicaltrials.gov/api/v2/studies';
+const OALX = 'https://api.openalex.org/works';
+
+/* ---- רשימת מעקב: הניסויים שקובעים את התחום ---- */
+const WATCH = [
+  { nct:'NCT07939295', why:'KL002 — <b>TH+GCH1+AADC</b>. השילוש חוזר, וקטור חדש. אם זה עובד, החסם ב-ProSavin היה מסירה' },
+  { nct:'NCT07929480', why:'KL002 — ניסוי Phase 1/2a שני' },
+  { nct:'NCT07085195', why:'STP-001 — <b>hM4Di</b>+קלוזפין ל-STN. שכבת הבקרה נכנסת לקליניקה' },
+  { nct:'NCT07533591', why:'STP-001 — מרכז שני, אותו רכיב כימוגנטי' },
+  { nct:'NCT07718659', why:'ZR001 — כימוגנטי ל-SNpc, מפעיל את ה-direct pathway' },
+  { nct:'NCT07267065', why:'PDCS-01 — AAV2-hAADC לפוטמן <b>וגם לקאודט</b>. בוחן את השערת הכיסוי המרחבי' },
+  { nct:'NCT06285643', why:'REGENERATE-PD — AAV2-GDNF Phase 2 עם <b>ביקורת ניתוחית מדומה</b>' },
+  { nct:'NCT07371338', why:'IPS101A — AAV ל-SNpc, חולים בדרגה H&Y 4–5' },
+  { nct:'NCT07685444', why:'LY-N001 — מכוון מוטציית <b>GBA1</b>' },
+  { nct:'NCT05894343', why:'GAD — מייצר GABA, לא דופמין. מאזן מעגל במקום לתקן כימיה' },
+  { nct:'NCT03720418', why:'AXO-Lenti-PD — <b>הופסק</b>. העדות שהגדלת עוצמה לא פותרת' },
+  { nct:'NCT00627588', why:'ProSavin — השילוש המקורי. בטוח, אפקט צנוע' },
+];
+
+/* ---- מסלולי המעקב: ממופים לשש השכבות ב-docs/05 ---- */
+const TRACKS = [
+  { id:'watch', name:'★ רשימת מעקב', watch:true,
+    lead:'הניסויים שהתוצאות שלהם יקבעו את התחום, עם הסיבה שכל אחד חשוב. מתעדכן חי מ-ClinicalTrials.gov.' },
+  { id:'synth', name:'סינתזה',
+    lead:'שכבה 1 — <b>GCH1 → TH → AADC</b>. הנתיב הקלאסי. ProSavin היה צנוע, AXO-Lenti-PD הופסק, ו-KL002 מנסה את אותו שילוש עם וקטור אחר.',
+    pmc:'(TITLE_ABS:"tyrosine hydroxylase" OR TITLE_ABS:"AADC" OR TITLE_ABS:"GTP cyclohydrolase" OR TITLE_ABS:"decarboxylase") AND TITLE_ABS:"gene therapy" AND TITLE_ABS:"Parkinson"',
+    ctg:'gene therapy dopamine synthesis' },
+  { id:'vmat', name:'אגירה · VMAT2',
+    lead:'שכבה 2 — <b>VMAT2 / SLC18A2</b>. הפער הטרנסלציוני המרכזי: גבר על החלופה פרה-קלינית פעמיים, אף פעם לא עלה לקליניקה. <a href="../docs/05-combination-design-space.md">עדיפות #1</a>.',
+    pmc:'(TITLE_ABS:"VMAT2" OR TITLE_ABS:"vesicular monoamine transporter" OR TITLE_ABS:"SLC18A2") AND TITLE_ABS:(dopamine OR Parkinson)',
+    ctg:'VMAT2' },
+  { id:'ctrl', name:'בקרה · כימוגנטיקה',
+    lead:'שכבה 4 — <b>החזית הנוכחית.</b> hM4Di + קלוזפין במינון זעיר. לא מייצר דופמין — הופך את המעגל לנשלט תרופתית. שלושה ניסויים עצמאיים ב-2026.',
+    pmc:'(TITLE_ABS:"chemogenetic" OR TITLE_ABS:"DREADD" OR TITLE_ABS:"hM4Di" OR TITLE_ABS:"inducible promoter" OR TITLE_ABS:"regulated expression") AND TITLE_ABS:(Parkinson OR dopamin* OR "subthalamic")',
+    ctg:'chemogenetic' },
+  { id:'reprog', name:'ריפרוגרמינג',
+    lead:'שכבה 3 — להפוך אסטרוציטים לנוירונים דופמינרגיים <i>in situ</i>. ASCL1 · LMX1A · NURR1 · NEUROD1 · miR-218. עצר ברודנטים — אין מעבר מאומת לפרימטים.',
+    pmc:'(TITLE_ABS:"direct reprogramming" OR TITLE_ABS:"ASCL1" OR TITLE_ABS:"NURR1" OR TITLE_ABS:"LMX1A" OR TITLE_ABS:"astrocyte-to-neuron") AND TITLE_ABS:(dopaminergic OR Parkinson)',
+    ctg:'reprogramming' },
+  { id:'protect', name:'הגנה · גנוטיפ',
+    lead:'שכבות 6 — <b>GDNF</b> (REGENERATE-PD ב-Phase 2 עם ביקורת ניתוחית מדומה), <b>GBA1</b>, <b>LRRK2</b>. מטפלות בסיבה, לא מייצרות דופמין.',
+    pmc:'(TITLE_ABS:"GDNF" OR TITLE_ABS:"neurturin" OR TITLE_ABS:"GBA1" OR TITLE_ABS:"LRRK2" OR TITLE_ABS:"glucocerebrosidase") AND TITLE_ABS:"Parkinson" AND (TITLE_ABS:"gene therapy" OR TITLE_ABS:"AAV" OR TITLE_ABS:"antisense")',
+    ctg:'GDNF OR GBA1 OR LRRK2' },
+  { id:'cell', name:'תאי גזע',
+    lead:'המתחרה האמיתי — נוירונים דופמינרגיים מ-iPSC/ESC, מושתלים. פותר את כל ארבע הבעיות (תא שלם, VMAT2, סינפסות) במחיר ניתוח ואימונוסופרסיה.',
+    pmc:'(TITLE_ABS:"iPSC" OR TITLE_ABS:"stem cell" OR TITLE_ABS:"cell replacement" OR TITLE_ABS:"bemdaneprocel" OR TITLE_ABS:"transplantation") AND TITLE_ABS:"dopaminergic" AND TITLE_ABS:"Parkinson"',
+    ctg:'stem cell transplantation' },
+];
+
+/* שאילתות OpenAlex — חיפוש טקסט חופשי, לא תחביר שדות */
+Object.entries({
+  synth:   'Parkinson gene therapy tyrosine hydroxylase AADC decarboxylase dopamine synthesis',
+  vmat:    'VMAT2 vesicular monoamine transporter dopamine storage Parkinson',
+  ctrl:    'chemogenetic DREADD regulated gene expression Parkinson subthalamic',
+  reprog:  'direct reprogramming astrocyte dopaminergic neuron ASCL1 NURR1 Parkinson',
+  protect: 'GDNF neurturin GBA1 LRRK2 Parkinson gene therapy AAV',
+  cell:    'iPSC stem cell derived dopaminergic neuron transplantation Parkinson',
+}).forEach(([k, v]) => { const t = TRACKS.find(x => x.id === k); if (t) t.oalx = v; });
+
+const LS_SEEN = 'pdmon.seen.v1', LS_NTFY = 'pdmon.ntfy.v1';
+const seen = new Set(JSON.parse(localStorage.getItem(LS_SEEN) || '[]'));
+let active = TRACKS[0].id, counts = {};
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c =>
+  ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ---------- fetch ---------- */
+async function jget(url, ms = 15000) {
+  const ac = new AbortController();
+  const t = setTimeout(() => ac.abort(), ms);
+  try {
+    const r = await fetch(url, { signal: ac.signal, headers: { Accept: 'application/json' } });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return await r.json();
+  } finally { clearTimeout(t); }
+}
+
+async function getPapers(tr) {
+  const yr = new Date().getFullYear();
+  const q = `(${tr.pmc}) AND (FIRST_PDATE:[${yr - 2}-01-01 TO ${yr + 1}-12-31])`;
+  const u = `${EPMC}?query=${encodeURIComponent(q)}&format=json&resultType=core`
+          + `&pageSize=25&sort=${encodeURIComponent('P_PDATE_D desc')}`;
+  const d = await jget(u);
+  return (d.resultList?.result || []).map(r => ({
+    key: 'p:' + (r.pmid || r.doi || r.id),
+    title: r.title?.replace(/\.$/, '') || '(untitled)',
+    date: r.firstPublicationDate || r.pubYear || '',
+    src: r.journalInfo?.journal?.title || r.bookOrReportDetails?.publisher || 'preprint',
+    authors: r.authorString || '',
+    abs: r.abstractText || '',
+    url: r.doi ? 'https://doi.org/' + r.doi
+       : r.pmid ? 'https://pubmed.ncbi.nlm.nih.gov/' + r.pmid + '/'
+       : 'https://europepmc.org/article/' + r.source + '/' + r.id,
+    pre: /preprint/i.test(r.pubType || '') || r.source === 'PPR',
+  }));
+}
+
+/* preprints בלבד — bioRxiv/medRxiv דרך מפתח ה-PPR של Europe PMC */
+async function getPreprints(tr) {
+  const q = `(${tr.pmc}) AND (SRC:"PPR")`;
+  const u = `${EPMC}?query=${encodeURIComponent(q)}&format=json&resultType=core`
+          + `&pageSize=12&sort=${encodeURIComponent('P_PDATE_D desc')}`;
+  const d = await jget(u);
+  return (d.resultList?.result || []).map(r => ({
+    key: 'r:' + (r.doi || r.id),
+    title: r.title?.replace(/\.$/, '') || '(untitled)',
+    date: r.firstPublicationDate || '',
+    src: r.bookOrReportDetails?.publisher || r.journalInfo?.journal?.title || 'preprint server',
+    authors: r.authorString || '', abs: r.abstractText || '', pre: true,
+    url: r.doi ? 'https://doi.org/' + r.doi : 'https://europepmc.org/article/PPR/' + r.id,
+  }));
+}
+
+/* OpenAlex — כיסוי רחב יותר + מניית ציטוטים. ללא מפתח יש תקציב יומי משותף לפי IP,
+   ולכן זה נכשל בחן ולא מפיל את הדף. */
+async function getOpenAlex(tr) {
+  const yr = new Date().getFullYear();
+  const u = `${OALX}?search=${encodeURIComponent(tr.oalx)}`
+          + `&filter=from_publication_date:${yr - 1}-01-01`
+          + `&per-page=12&sort=publication_date:desc`;
+  const d = await jget(u);
+  if (d.meta?.notice && !d.results?.length) throw new Error('OpenAlex: מגבלת תקציב ללא מפתח API');
+  return (d.results || []).map(r => ({
+    key: 'o:' + (r.doi || r.id),
+    title: (r.display_name || '(untitled)').replace(/\.$/, ''),
+    date: r.publication_date || '',
+    src: r.primary_location?.source?.display_name || r.type || 'OpenAlex',
+    authors: (r.authorships || []).slice(0, 4).map(a => a.author?.display_name).filter(Boolean).join(', '),
+    abs: '', cites: r.cited_by_count ?? null,
+    url: r.doi || r.primary_location?.landing_page_url || r.id,
+  }));
+}
+
+async function getWatch() {
+  const out = [];
+  for (const w of WATCH) {
+    try {
+      const s = await jget(`${CTG}/${w.nct}`);
+      const p = s.protocolSection || {}, i = p.identificationModule || {},
+            st = p.statusModule || {}, de = p.designModule || {};
+      out.push({
+        key: 't:' + i.nctId, nct: i.nctId, why: w.why,
+        title: i.briefTitle || w.nct,
+        status: st.overallStatus || '',
+        phase: (de.phases || []).join('/').replace(/PHASE/g, 'Ph'),
+        date: st.startDateStruct?.date || '',
+        sponsor: p.sponsorCollaboratorsModule?.leadSponsor?.name || '',
+        abs: (p.descriptionModule?.briefSummary || '').slice(0, 900),
+        url: 'https://clinicaltrials.gov/study/' + i.nctId,
+      });
+    } catch { out.push({ key:'t:'+w.nct, nct:w.nct, why:w.why, title:w.nct,
+      status:'', phase:'', date:'', sponsor:'', abs:'',
+      url:'https://clinicaltrials.gov/study/'+w.nct, failed:true }); }
+  }
+  return out;
+}
+
+async function getTrials(tr) {
+  const u = `${CTG}?query.cond=${encodeURIComponent('Parkinson Disease')}`
+          + `&query.term=${encodeURIComponent(tr.ctg)}`
+          + `&pageSize=20&sort=${encodeURIComponent('LastUpdatePostDate:desc')}`;
+  const d = await jget(u);
+  return (d.studies || []).map(s => {
+    const p = s.protocolSection || {}, i = p.identificationModule || {},
+          st = p.statusModule || {}, de = p.designModule || {};
+    return {
+      key: 't:' + i.nctId,
+      nct: i.nctId,
+      title: i.briefTitle || '(untitled)',
+      status: st.overallStatus || '',
+      phase: (de.phases || []).join('/').replace(/PHASE/g, 'Ph'),
+      date: st.startDateStruct?.date || '',
+      updated: st.lastUpdatePostDateStruct?.date || '',
+      sponsor: p.sponsorCollaboratorsModule?.leadSponsor?.name || '',
+      abs: (p.descriptionModule?.briefSummary || '').slice(0, 900),
+      url: 'https://clinicaltrials.gov/study/' + i.nctId,
+    };
+  });
+}
+
+/* ---------- render ---------- */
+const STATUS_PILL = {
+  RECRUITING:['p-rec','מגייס'], NOT_YET_RECRUITING:['p-soon','עוד לא מגייס'],
+  ENROLLING_BY_INVITATION:['p-rec','בהזמנה'], ACTIVE_NOT_RECRUITING:['p-act','פעיל'],
+  COMPLETED:['p-done','הושלם'], TERMINATED:['p-stop','הופסק'],
+  WITHDRAWN:['p-stop','בוטל'], SUSPENDED:['p-stop','מושהה'], UNKNOWN:['p-done','לא ידוע'],
+};
+
+function card(it, kind) {
+  const fresh = !seen.has(it.key);
+  const bits = [];
+  if (fresh) bits.push('<span class="pill p-new">חדש</span>');
+  if (kind === 'trial') {
+    const [c, l] = STATUS_PILL[it.status] || ['p-done', it.status];
+    bits.push(`<span class="pill ${c}">${esc(l)}</span>`);
+    if (it.phase) bits.push(`<span class="pill p-ph">${esc(it.phase)}</span>`);
+    bits.push(`<code>${esc(it.nct)}</code>`);
+    if (it.sponsor) bits.push(`<span class="sep">·</span><span>${esc(it.sponsor)}</span>`);
+    if (it.date) bits.push(`<span class="sep">·</span><span>התחלה ${esc(it.date)}</span>`);
+  } else {
+    if (it.pre) bits.push('<span class="pill p-soon">preprint</span>');
+    bits.push(`<span>${esc(it.src)}</span>`);
+    if (it.date) bits.push(`<span class="sep">·</span><span>${esc(it.date)}</span>`);
+    if (it.cites != null) bits.push(`<span class="sep">·</span><span>${it.cites} ציטוטים</span>`);
+    if (it.authors) bits.push(`<span class="sep">·</span><span>${esc(it.authors.slice(0, 70))}${it.authors.length > 70 ? '…' : ''}</span>`);
+  }
+  return `<article class="card${fresh ? ' fresh' : ''}" data-k="${esc(it.key)}">
+    <h3 class="ttl"><a href="${esc(it.url)}" target="_blank" rel="noopener">${esc(it.title)}</a></h3>
+    <div class="meta">${bits.join(' ')}</div>
+    ${it.why ? `<div class="why">${it.why}</div>` : ''}
+    ${it.abs ? `<div class="abs">${esc(it.abs)}</div><button class="more">תקציר ▾</button>` : ''}
+  </article>`;
+}
+
+async function render(id) {
+  active = id;
+  const tr = TRACKS.find(t => t.id === id);
+  $('#lead').innerHTML = tr.lead;
+  $('#out').innerHTML = '<div class="skel"></div><div class="skel"></div><div class="skel"></div>';
+  $('#status').textContent = 'טוען…';
+  paintTabs();
+
+  let html = '', n = 0;
+
+  const section = (label, res, kind, srcName) => {
+    let h = `<h2 class="sec">${label}</h2>`;
+    if (res.status === 'fulfilled' && res.value.length) {
+      h += res.value.map(x => card(x, kind)).join('');
+      n += res.value.filter(x => !seen.has(x.key)).length;
+    } else if (res.status === 'rejected') {
+      h += `<div class="err">${esc(srcName)} לא נגיש: ${esc(res.reason.message)}</div>`;
+    } else h += '<p class="note">אין פריטים תואמים</p>';
+    return h;
+  };
+
+  if (tr.watch) {
+    const w = await Promise.allSettled([getWatch()]);
+    html += section('מצב הניסויים המרכזיים', w[0], 'trial', 'ClinicalTrials.gov');
+  } else {
+    const [pr, tri, pp, oa] = await Promise.allSettled([
+      getPapers(tr), getTrials(tr), getPreprints(tr), getOpenAlex(tr)
+    ]);
+
+    let h = '<h2 class="sec">ניסויים קליניים</h2>';
+    if (tri.status === 'fulfilled' && tri.value.length) {
+      const order = ['RECRUITING','NOT_YET_RECRUITING','ENROLLING_BY_INVITATION','ACTIVE_NOT_RECRUITING'];
+      tri.value.sort((a, b) => {
+        const r = (order.indexOf(b.status) > -1) - (order.indexOf(a.status) > -1);
+        return r || String(b.updated).localeCompare(String(a.updated));
+      });
+      h += tri.value.map(x => card(x, 'trial')).join('');
+      n += tri.value.filter(x => !seen.has(x.key)).length;
+    } else if (tri.status === 'rejected') {
+      h += `<div class="err">ClinicalTrials.gov לא נגיש: ${esc(tri.reason.message)}</div>`;
+    } else h += '<p class="note">אין ניסויים תואמים</p>';
+    html += h;
+
+    html += section('Preprints · bioRxiv / medRxiv', pp, 'paper', 'Europe PMC');
+    html += section('ספרות · Europe PMC', pr, 'paper', 'Europe PMC');
+    html += section('כיסוי רחב · OpenAlex', oa, 'paper', 'OpenAlex');
+  }
+
+  $('#out').innerHTML = html;
+  counts[id] = n;
+  paintTabs();
+  $('#status').textContent = n ? `${n} חדשים` : 'מעודכן';
+}
+
+function paintTabs() {
+  $('#tabs').innerHTML = TRACKS.map(t =>
+    `<button class="tab" role="tab" data-id="${t.id}" aria-selected="${t.id === active}">
+      ${esc(t.name)}${counts[t.id] ? `<span class="n">${counts[t.id]}</span>` : ''}
+    </button>`).join('');
+}
+
+/* ---------- events ---------- */
+$('#tabs').addEventListener('click', e => {
+  const b = e.target.closest('.tab'); if (b) render(b.dataset.id);
+});
+$('#out').addEventListener('click', e => {
+  const m = e.target.closest('.more');
+  if (m) { const c = m.closest('.card'); c.classList.toggle('open');
+    m.textContent = c.classList.contains('open') ? 'תקציר ▴' : 'תקציר ▾'; }
+});
+$('#refresh').onclick = () => render(active);
+$('#markread').onclick = () => {
+  document.querySelectorAll('.card[data-k]').forEach(c => seen.add(c.dataset.k));
+  localStorage.setItem(LS_SEEN, JSON.stringify([...seen].slice(-4000)));
+  counts[active] = 0; render(active);
+};
+
+/* ---------- notifications ---------- */
+$('#notifbtn').onclick = () => { $('#ntfy').value = localStorage.getItem(LS_NTFY) || ''; $('#dlg').showModal(); };
+$('#askperm').onclick = async () => {
+  if (!('Notification' in window)) return alert('הדפדפן הזה לא תומך בהתראות');
+  const p = await Notification.requestPermission();
+  $('#askperm').textContent = p === 'granted' ? '✓ אושר' : 'נדחה — יש לאשר בהגדרות הדפדפן';
+};
+$('#save').onclick = () => {
+  const v = $('#ntfy').value.trim();
+  v ? localStorage.setItem(LS_NTFY, v) : localStorage.removeItem(LS_NTFY);
+  $('#notifbtn').classList.toggle('on', !!v);
+  $('#dlg').close();
+};
+$('#test').onclick = async () => {
+  const v = $('#ntfy').value.trim();
+  if (Notification.permission === 'granted')
+    new Notification('Parkinson Monitor', { body: 'התראת דפדפן עובדת.' });
+  if (!v) return;
+  $('#test').textContent = 'שולח…';
+  try {
+    await fetch('https://ntfy.sh/' + encodeURIComponent(v), {
+      method:'POST', body:'בדיקה מ-Parkinson Research Monitor',
+      headers:{ Title:'Parkinson Monitor', Tags:'test_tube' } });
+    $('#test').textContent = '✓ נשלח';
+  } catch (e) { $('#test').textContent = 'נכשל'; }
+  setTimeout(() => $('#test').textContent = 'בדיקה', 2500);
+};
+$('#dlg').addEventListener('click', e => { if (e.target === $('#dlg')) $('#dlg').close(); });
+
+/* ---------- boot ---------- */
+$('#notifbtn').classList.toggle('on', !!localStorage.getItem(LS_NTFY));
+render(active);
+// חימום מניית "חדשים" לשאר הטאבים, ברקע. רק EPMC+CTG — לא לשרוף את תקציב OpenAlex.
+TRACKS.filter(t => !t.watch && t.id !== active).forEach(async (t, i) => {
+  await new Promise(r => setTimeout(r, 900 * (i + 1)));
+  try {
+    const [a, b] = await Promise.allSettled([getPapers(t), getTrials(t)]);
+    const items = [...(a.value || []), ...(b.value || [])];
+    counts[t.id] = items.filter(x => !seen.has(x.key)).length;
+    if (active !== t.id) paintTabs();
+  } catch {}
+});
+</script>
+</body>
+</html>
