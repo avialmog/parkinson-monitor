@@ -26,6 +26,7 @@
     backdrop-filter:blur(12px);border-bottom:1px solid var(--line);
     padding:calc(12px + env(safe-area-inset-top)) 16px 0}
   .brand{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+  .btn.lang{align-self:center;font-weight:700;min-width:38px;letter-spacing:.03em}
   h1{font-size:17px;margin:0;font-weight:650;letter-spacing:-.2px}
   .sub{font-size:12px;color:var(--faint)}
   .tabs{display:flex;gap:6px;overflow-x:auto;padding:12px 0 0;margin:0 -16px;
@@ -109,13 +110,15 @@
 <header>
   <div class="brand">
     <h1>Parkinson Research Monitor</h1>
-    <span class="sub">ספרות + ניסויים קליניים · חי</span>
+    <span class="sub" id="hsub"></span>
+    <span class="spacer"></span>
+    <button class="btn lang" id="langbtn"></button>
   </div>
   <div class="tabs" id="tabs" role="tablist"></div>
   <div class="bar">
-    <button class="btn" id="refresh">↻ רענון</button>
-    <button class="btn" id="markread">סמן הכל כנקרא</button>
-    <button class="btn" id="notifbtn">🔔 התראות</button>
+    <button class="btn" id="refresh"></button>
+    <button class="btn" id="markread"></button>
+    <button class="btn" id="notifbtn"></button>
     <span class="spacer"></span>
     <span class="sub" id="status"></span>
   </div>
@@ -127,84 +130,171 @@
 </main>
 
 <footer>
-  ארבעה מקורות:
-  <a href="https://clinicaltrials.gov/" target="_blank" rel="noopener">ClinicalTrials.gov</a> ·
-  <a href="https://europepmc.org/" target="_blank" rel="noopener">Europe PMC</a> (ספרות) ·
-  Europe PMC <code>SRC:PPR</code> (preprints מ-bioRxiv/medRxiv) ·
-  <a href="https://openalex.org/" target="_blank" rel="noopener">OpenAlex</a> (כיסוי רחב + ציטוטים).
-  שאילתות מתבצעות מהדפדפן, ללא שרת ביניים.
-  OpenAlex ללא מפתח API חולק תקציב יומי לפי כתובת IP, ולכן עשוי להיכשל — שאר המקורות ממשיכים לעבוד. סימון <span class="pill p-new">חדש</span> מתבסס על
-  <code>localStorage</code> במכשיר הזה.
+  <span id="footSrc"></span>
   <br><br>
-  <b>לא ייעוץ רפואי.</b> כלי מעקב אחרי ספרות מחקרית. ניסויים קליניים רשומים הם מידע ציבורי;
-  השתתפות בניסוי היא החלטה רפואית שנעשית עם רופא.
+  <span id="footDisc"></span>
 </footer>
 
 <dialog id="dlg"><div class="dlg">
-  <h3>התראות לנייד</h3>
-  <p>שתי שכבות, שונות לגמרי:</p>
-  <label>1 · התראות דפדפן — עובדות רק כשהאפליקציה פתוחה</label>
-  <button class="btn" id="askperm" style="width:100%;padding:9px">בקש הרשאה</button>
-  <label for="ntfy">2 · ntfy.sh — דחיפה אמיתית גם כשסגור</label>
-  <input type="text" id="ntfy" placeholder="שם topic ייחודי, למשל parkinson-a7f3k9x2" autocomplete="off">
-  <p style="margin:7px 0 0;font-size:11.5px">
-    התקן את אפליקציית <a href="https://ntfy.sh/" target="_blank" rel="noopener">ntfy</a>
-    (Android/iOS), הירשם לאותו topic, והסקריפט היומי ישלח לשם.
-    <b>כל מי שיודע את שם ה-topic יכול לקרוא ולכתוב אליו</b> — בחר מחרוזת ארוכה ואקראית.
-  </p>
+  <h3 id="dlgTitle"></h3>
+  <p id="dlgSub"></p>
+  <label id="lab1"></label>
+  <button class="btn" id="askperm" style="width:100%;padding:9px"></button>
+  <label for="ntfy" id="lab2"></label>
+  <input type="text" id="ntfy" autocomplete="off">
+  <p style="margin:7px 0 0;font-size:11.5px" id="ntfyHelp"></p>
   <div class="row">
-    <button class="btn" id="test">בדיקה</button>
-    <button class="btn pri" id="save">שמור</button>
+    <button class="btn" id="test"></button>
+    <button class="btn pri" id="save"></button>
   </div>
 </div></dialog>
 
 <script>
+/* ===================== i18n ===================== */
+const LS_LANG = 'pdmon.lang.v1';
+let lang;
+try { lang = localStorage.getItem(LS_LANG); } catch {}
+if (lang !== 'he' && lang !== 'en')
+  lang = /^he/i.test(navigator.language || '') ? 'he' : 'en';
+
+const I18N = {
+  he: {
+    title:'Parkinson Research Monitor', sub:'ספרות + ניסויים קליניים · חי',
+    refresh:'↻ רענון', markread:'סמן הכל כנקרא', notif:'🔔 התראות',
+    loading:'טוען…', updated:'מעודכן', fresh:n=>`${n} חדשים`, newPill:'חדש',
+    secTrials:'ניסויים קליניים', secWatch:'מצב הניסויים המרכזיים',
+    secPre:'Preprints · bioRxiv / medRxiv', secLit:'ספרות · Europe PMC',
+    secBroad:'כיסוי רחב · OpenAlex',
+    none:'אין פריטים תואמים', noTrials:'אין ניסויים תואמים',
+    unreachable:(s,m)=>`${s} לא נגיש: ${m}`, abstract:'תקציר', cites:n=>`${n} ציטוטים`,
+    start:'התחלה', dlgTitle:'התראות לנייד', dlgSub:'שתי שכבות, שונות לגמרי:',
+    l1:'1 · התראות דפדפן — עובדות רק כשהאפליקציה פתוחה', askperm:'בקש הרשאה',
+    permOk:'✓ אושר', permNo:'נדחה — יש לאשר בהגדרות הדפדפן',
+    noSupport:'הדפדפן הזה לא תומך בהתראות',
+    l2:'2 · ntfy.sh — דחיפה אמיתית גם כשסגור',
+    ntfyPh:'שם topic ייחודי, למשל parkinson-a7f3k9x2',
+    ntfyHelp:'התקן את אפליקציית <a href="https://ntfy.sh/" target="_blank" rel="noopener">ntfy</a> (Android/iOS), הירשם לאותו topic, והסקריפט היומי ישלח לשם. <b>כל מי שיודע את שם ה-topic יכול לקרוא ולכתוב אליו</b> — בחר מחרוזת ארוכה ואקראית.',
+    test:'בדיקה', save:'שמור', sending:'שולח…', sent:'✓ נשלח', failed:'נכשל',
+    testBody:'בדיקה מ-Parkinson Research Monitor', testNotif:'התראת דפדפן עובדת.',
+    srcIntro:'ארבעה מקורות:', srcLit:'(ספרות)', srcPre:'(preprints מ-bioRxiv/medRxiv)',
+    srcBroad:'(כיסוי רחב + ציטוטים)',
+    footNote:'שאילתות מתבצעות מהדפדפן, ללא שרת ביניים. OpenAlex ללא מפתח API חולק תקציב יומי לפי כתובת IP, ולכן עשוי להיכשל — שאר המקורות ממשיכים לעבוד. סימון',
+    footSeen:'מתבסס על <code>localStorage</code> במכשיר הזה.',
+    disclaimer:'<b>לא ייעוץ רפואי.</b> כלי מעקב אחרי ספרות מחקרית. ניסויים קליניים רשומים הם מידע ציבורי; השתתפות בניסוי היא החלטה רפואית שנעשית עם רופא.',
+    st:{RECRUITING:'מגייס',NOT_YET_RECRUITING:'עוד לא מגייס',ENROLLING_BY_INVITATION:'בהזמנה',
+        ACTIVE_NOT_RECRUITING:'פעיל',COMPLETED:'הושלם',TERMINATED:'הופסק',
+        WITHDRAWN:'בוטל',SUSPENDED:'מושהה',UNKNOWN:'לא ידוע'},
+  },
+  en: {
+    title:'Parkinson Research Monitor', sub:'literature + clinical trials · live',
+    refresh:'↻ Refresh', markread:'Mark all read', notif:'🔔 Alerts',
+    loading:'Loading…', updated:'Up to date', fresh:n=>`${n} new`, newPill:'new',
+    secTrials:'Clinical trials', secWatch:'Status of the decisive trials',
+    secPre:'Preprints · bioRxiv / medRxiv', secLit:'Literature · Europe PMC',
+    secBroad:'Broad coverage · OpenAlex',
+    none:'No matching items', noTrials:'No matching trials',
+    unreachable:(s,m)=>`${s} unreachable: ${m}`, abstract:'Abstract', cites:n=>`${n} citations`,
+    start:'start', dlgTitle:'Phone alerts', dlgSub:'Two layers, entirely different:',
+    l1:'1 · Browser notifications — only while the app is open', askperm:'Request permission',
+    permOk:'✓ Granted', permNo:'Denied — enable it in browser settings',
+    noSupport:'This browser does not support notifications',
+    l2:'2 · ntfy.sh — real push, even when closed',
+    ntfyPh:'unique topic name, e.g. parkinson-a7f3k9x2',
+    ntfyHelp:'Install the <a href="https://ntfy.sh/" target="_blank" rel="noopener">ntfy</a> app (Android/iOS), subscribe to the same topic, and the daily script will push there. <b>Anyone who knows the topic name can read and write to it</b> — pick a long random string.',
+    test:'Test', save:'Save', sending:'Sending…', sent:'✓ Sent', failed:'Failed',
+    testBody:'Test from Parkinson Research Monitor', testNotif:'Browser notifications work.',
+    srcIntro:'Four sources:', srcLit:'(literature)', srcPre:'(preprints from bioRxiv/medRxiv)',
+    srcBroad:'(broad coverage + citations)',
+    footNote:'Queries run from your browser, with no intermediary server. Without an API key OpenAlex shares a daily budget per IP address and may fail — the other sources keep working. The',
+    footSeen:'marker is based on <code>localStorage</code> on this device.',
+    disclaimer:'<b>Not medical advice.</b> A research-literature tracking tool. Registered clinical trials are public information; trial participation is a medical decision made with a physician.',
+    st:{RECRUITING:'recruiting',NOT_YET_RECRUITING:'not yet recruiting',ENROLLING_BY_INVITATION:'by invitation',
+        ACTIVE_NOT_RECRUITING:'active',COMPLETED:'completed',TERMINATED:'terminated',
+        WITHDRAWN:'withdrawn',SUSPENDED:'suspended',UNKNOWN:'unknown'},
+  },
+};
+const T = () => I18N[lang];
+const L = v => (v && typeof v === 'object' && !Array.isArray(v)) ? (v[lang] ?? v.en ?? v.he) : v;
+
 const EPMC = 'https://www.ebi.ac.uk/europepmc/webservices/rest/search';
 const CTG  = 'https://clinicaltrials.gov/api/v2/studies';
 const OALX = 'https://api.openalex.org/works';
 
 /* ---- רשימת מעקב: הניסויים שקובעים את התחום ---- */
 const WATCH = [
-  { nct:'NCT07939295', why:'KL002 — <b>TH+GCH1+AADC</b>. השילוש חוזר, וקטור חדש. אם זה עובד, החסם ב-ProSavin היה מסירה' },
-  { nct:'NCT07929480', why:'KL002 — ניסוי Phase 1/2a שני' },
-  { nct:'NCT07085195', why:'STP-001 — <b>hM4Di</b>+קלוזפין ל-STN. שכבת הבקרה נכנסת לקליניקה' },
-  { nct:'NCT07533591', why:'STP-001 — מרכז שני, אותו רכיב כימוגנטי' },
-  { nct:'NCT07718659', why:'ZR001 — כימוגנטי ל-SNpc, מפעיל את ה-direct pathway' },
-  { nct:'NCT07267065', why:'PDCS-01 — AAV2-hAADC לפוטמן <b>וגם לקאודט</b>. בוחן את השערת הכיסוי המרחבי' },
-  { nct:'NCT06285643', why:'REGENERATE-PD — AAV2-GDNF Phase 2 עם <b>ביקורת ניתוחית מדומה</b>' },
-  { nct:'NCT07371338', why:'IPS101A — AAV ל-SNpc, חולים בדרגה H&Y 4–5' },
-  { nct:'NCT07685444', why:'LY-N001 — מכוון מוטציית <b>GBA1</b>' },
-  { nct:'NCT05894343', why:'GAD — מייצר GABA, לא דופמין. מאזן מעגל במקום לתקן כימיה' },
-  { nct:'NCT03720418', why:'AXO-Lenti-PD — <b>הופסק</b>. העדות שהגדלת עוצמה לא פותרת' },
-  { nct:'NCT00627588', why:'ProSavin — השילוש המקורי. בטוח, אפקט צנוע' },
+  { nct:'NCT07939295',
+    why:{ he:'KL002 — <b>TH+GCH1+AADC</b>. השילוש חוזר, וקטור חדש. אם זה עובד, החסם ב-ProSavin היה מסירה',
+          en:'KL002 — <b>TH+GCH1+AADC</b>. The triple returns in a new vector. If it works, ProSavin’s barrier was delivery' } },
+  { nct:'NCT07929480',
+    why:{ he:'KL002 — ניסוי Phase 1/2a שני', en:'KL002 — a second Phase 1/2a trial' } },
+  { nct:'NCT07085195',
+    why:{ he:'STP-001 — <b>hM4Di</b>+קלוזפין ל-STN. שכבת הבקרה נכנסת לקליניקה',
+          en:'STP-001 — <b>hM4Di</b>+clozapine into the STN. The control layer reaches the clinic' } },
+  { nct:'NCT07533591',
+    why:{ he:'STP-001 — מרכז שני, אותו רכיב כימוגנטי', en:'STP-001 — second centre, same chemogenetic effector' } },
+  { nct:'NCT07718659',
+    why:{ he:'ZR001 — כימוגנטי ל-SNpc, מפעיל את ה-direct pathway',
+          en:'ZR001 — chemogenetic, into the SNpc, activating the direct pathway' } },
+  { nct:'NCT07267065',
+    why:{ he:'PDCS-01 — AAV2-hAADC לפוטמן <b>וגם לקאודט</b>. בוחן את השערת הכיסוי המרחבי',
+          en:'PDCS-01 — AAV2-hAADC into putamen <b>and caudate</b>. Tests the spatial-coverage hypothesis' } },
+  { nct:'NCT06285643',
+    why:{ he:'REGENERATE-PD — AAV2-GDNF Phase 2 עם <b>ביקורת ניתוחית מדומה</b>',
+          en:'REGENERATE-PD — AAV2-GDNF Phase 2 with a <b>sham surgical control</b>' } },
+  { nct:'NCT07371338',
+    why:{ he:'IPS101A — AAV ל-SNpc, חולים בדרגה H&Y 4–5',
+          en:'IPS101A — AAV into the SNpc, in Hoehn &amp; Yahr stage 4–5 patients' } },
+  { nct:'NCT07685444',
+    why:{ he:'LY-N001 — מכוון מוטציית <b>GBA1</b>', en:'LY-N001 — targets the <b>GBA1</b> mutation' } },
+  { nct:'NCT05894343',
+    why:{ he:'GAD — מייצר GABA, לא דופמין. מאזן מעגל במקום לתקן כימיה',
+          en:'GAD — makes GABA, not dopamine. Rebalances the circuit instead of fixing the chemistry' } },
+  { nct:'NCT03720418',
+    why:{ he:'AXO-Lenti-PD — <b>הופסק</b>. העדות שהגדלת עוצמה לא פותרת',
+          en:'AXO-Lenti-PD — <b>terminated</b>. The evidence that raising potency does not solve it' } },
+  { nct:'NCT00627588',
+    why:{ he:'ProSavin — השילוש המקורי. בטוח, אפקט צנוע',
+          en:'ProSavin — the original triple. Safe, modest effect' } },
 ];
 
 /* ---- מסלולי המעקב: ממופים לשש השכבות ב-docs/05 ---- */
 const TRACKS = [
-  { id:'watch', name:'★ רשימת מעקב', watch:true,
-    lead:'הניסויים שהתוצאות שלהם יקבעו את התחום, עם הסיבה שכל אחד חשוב. מתעדכן חי מ-ClinicalTrials.gov.' },
-  { id:'synth', name:'סינתזה',
-    lead:'שכבה 1 — <b>GCH1 → TH → AADC</b>. הנתיב הקלאסי. ProSavin היה צנוע, AXO-Lenti-PD הופסק, ו-KL002 מנסה את אותו שילוש עם וקטור אחר.',
+  { id:'watch', name:{he:'★ רשימת מעקב',en:'★ Watchlist'}, watch:true,
+    lead:{he:'הניסויים שהתוצאות שלהם יקבעו את התחום, עם הסיבה שכל אחד חשוב. מתעדכן חי מ-ClinicalTrials.gov.',
+          en:'The trials whose results will decide the field, each with the reason it matters. Live from ClinicalTrials.gov.'} },
+  { id:'synth', name:{he:'סינתזה',en:'Synthesis'},
+    lead:{he:'שכבה 1 — <b>GCH1 → TH → AADC</b>. הנתיב הקלאסי. ProSavin היה צנוע, AXO-Lenti-PD הופסק, ו-KL002 מנסה את אותו שילוש עם וקטור אחר.',
+          en:'Layer 1 — <b>GCH1 → TH → AADC</b>. The classic route. ProSavin was modest, AXO-Lenti-PD was terminated, and KL002 retries the same triple in a different vector.'},
     pmc:'(TITLE_ABS:"tyrosine hydroxylase" OR TITLE_ABS:"AADC" OR TITLE_ABS:"GTP cyclohydrolase" OR TITLE_ABS:"decarboxylase") AND TITLE_ABS:"gene therapy" AND TITLE_ABS:"Parkinson"',
     ctg:'gene therapy dopamine synthesis' },
-  { id:'vmat', name:'אגירה · VMAT2',
-    lead:'שכבה 2 — <b>VMAT2 / SLC18A2</b>. הפער הטרנסלציוני המרכזי: גבר על החלופה פרה-קלינית פעמיים, אף פעם לא עלה לקליניקה. <a href="../docs/05-combination-design-space.md">עדיפות #1</a>.',
+  { id:'brake', name:{he:'🔑 בלם · אוטורגולציה',en:'🔑 The brake · autoregulation'},
+    lead:{he:'<b>הממצא המרכזי.</b> נוירונים סרוטונרגיים כבר מייצרים, אוגרים ומשחררים דופמין מ-L-DOPA — והתוצאה היא דיסקינזיה, כי אין להם בלם. הוספת <code>DRD2</code> (האוטורצפטור) חסמה את הדיסקינזיה בחולדות. שלושה בלמים קיימים בנוירון בריא — <code>DRD2</code>, <code>DAT</code>, ו-feedback על <code>TH</code> — ואפס מהם בטיפולים.',
+          en:'<b>The core finding.</b> Serotonergic neurons already make, store and release dopamine from L-DOPA — and the result is dyskinesia, because they have no brake. Adding <code>DRD2</code> (the autoreceptor) blocked dyskinesia in rats. A healthy neuron has three brakes — <code>DRD2</code>, <code>DAT</code> and feedback onto <code>TH</code> — and none of them appear in the therapies.'},
+    pmc:'(TITLE_ABS:"autoreceptor" OR TITLE_ABS:"D2 receptor" OR TITLE_ABS:"DRD2" OR TITLE_ABS:"dopamine transporter" OR TITLE_ABS:"serotonergic") AND TITLE_ABS:(dyskinesia OR "L-DOPA" OR levodopa OR Parkinson)',
+    ctg:'dyskinesia levodopa', oalx:'D2 autoreceptor serotonergic neuron levodopa induced dyskinesia dopamine release regulation' },
+  { id:'vmat', name:{he:'אגירה · VMAT2',en:'Storage · VMAT2'},
+    lead:{he:'שכבה 2 — <b>VMAT2 / SLC18A2</b>. גבר על החלופה פרה-קלינית פעמיים ואף פעם לא עלה לקליניקה. אבל ראה את קטגוריית הבלם: אגירה ללא ויסות עשויה דווקא להזיק.',
+          en:'Layer 2 — <b>VMAT2 / SLC18A2</b>. Beat the alternative twice preclinically and never reached the clinic. But see the brake track: storage without regulation may actually do harm.'},
     pmc:'(TITLE_ABS:"VMAT2" OR TITLE_ABS:"vesicular monoamine transporter" OR TITLE_ABS:"SLC18A2") AND TITLE_ABS:(dopamine OR Parkinson)',
     ctg:'VMAT2' },
-  { id:'ctrl', name:'בקרה · כימוגנטיקה',
-    lead:'שכבה 4 — <b>החזית הנוכחית.</b> hM4Di + קלוזפין במינון זעיר. לא מייצר דופמין — הופך את המעגל לנשלט תרופתית. שלושה ניסויים עצמאיים ב-2026.',
+  { id:'ctrl', name:{he:'בקרה · כימוגנטיקה',en:'Control · chemogenetics'},
+    lead:{he:'שכבה 4 — <b>החזית הנוכחית.</b> hM4Di + קלוזפין במינון זעיר. לא מייצר דופמין — הופך את המעגל לנשלט תרופתית. שלושה ניסויים עצמאיים ב-2026.',
+          en:'Layer 4 — <b>the current frontier.</b> hM4Di + an ultra-low clozapine dose. It makes no dopamine; it makes the circuit drug-controllable. Three independent trials in 2026.'},
     pmc:'(TITLE_ABS:"chemogenetic" OR TITLE_ABS:"DREADD" OR TITLE_ABS:"hM4Di" OR TITLE_ABS:"inducible promoter" OR TITLE_ABS:"regulated expression") AND TITLE_ABS:(Parkinson OR dopamin* OR "subthalamic")',
     ctg:'chemogenetic' },
-  { id:'reprog', name:'ריפרוגרמינג',
-    lead:'שכבה 3 — להפוך אסטרוציטים לנוירונים דופמינרגיים <i>in situ</i>. ASCL1 · LMX1A · NURR1 · NEUROD1 · miR-218. עצר ברודנטים — אין מעבר מאומת לפרימטים.',
+  { id:'reprog', name:{he:'ריפרוגרמינג',en:'Reprogramming'},
+    lead:{he:'שכבה 3 — להפוך אסטרוציטים לנוירונים דופמינרגיים <i>in situ</i>. ASCL1 · LMX1A · NURR1 · NEUROD1 · miR-218. עצר ברודנטים — אין מעבר מאומת לפרימטים.',
+          en:'Layer 3 — turning astrocytes into dopaminergic neurons <i>in situ</i>. ASCL1 · LMX1A · NURR1 · NEUROD1 · miR-218. Stalled in rodents — no verified step up to primates.'},
     pmc:'(TITLE_ABS:"direct reprogramming" OR TITLE_ABS:"ASCL1" OR TITLE_ABS:"NURR1" OR TITLE_ABS:"LMX1A" OR TITLE_ABS:"astrocyte-to-neuron") AND TITLE_ABS:(dopaminergic OR Parkinson)',
     ctg:'reprogramming' },
-  { id:'protect', name:'הגנה · גנוטיפ',
-    lead:'שכבות 6 — <b>GDNF</b> (REGENERATE-PD ב-Phase 2 עם ביקורת ניתוחית מדומה), <b>GBA1</b>, <b>LRRK2</b>. מטפלות בסיבה, לא מייצרות דופמין.',
+  { id:'protect', name:{he:'הגנה · גנוטיפ',en:'Protection · genotype'},
+    lead:{he:'שכבה 6 — <b>GDNF</b> (REGENERATE-PD ב-Phase 2 עם ביקורת ניתוחית מדומה), <b>GBA1</b>, <b>LRRK2</b>. מטפלות בסיבה, לא מייצרות דופמין.',
+          en:'Layer 6 — <b>GDNF</b> (REGENERATE-PD in Phase 2 with a sham surgical control), <b>GBA1</b>, <b>LRRK2</b>. These treat the cause; they make no dopamine.'},
     pmc:'(TITLE_ABS:"GDNF" OR TITLE_ABS:"neurturin" OR TITLE_ABS:"GBA1" OR TITLE_ABS:"LRRK2" OR TITLE_ABS:"glucocerebrosidase") AND TITLE_ABS:"Parkinson" AND (TITLE_ABS:"gene therapy" OR TITLE_ABS:"AAV" OR TITLE_ABS:"antisense")',
     ctg:'GDNF OR GBA1 OR LRRK2' },
-  { id:'cell', name:'תאי גזע',
-    lead:'המתחרה האמיתי — נוירונים דופמינרגיים מ-iPSC/ESC, מושתלים. פותר את כל ארבע הבעיות (תא שלם, VMAT2, סינפסות) במחיר ניתוח ואימונוסופרסיה.',
+  { id:'cell', name:{he:'תאי גזע',en:'Stem cells'},
+    lead:{he:'המתחרה האמיתי — נוירונים דופמינרגיים מ-iPSC/ESC, מושתלים. פותר את כל ארבע הבעיות (תא שלם, VMAT2, סינפסות) במחיר ניתוח ואימונוסופרסיה.',
+          en:'The real competitor — dopaminergic neurons derived from iPSC/ESC and transplanted. Solves all four problems (a whole cell, VMAT2, synapses) at the cost of surgery and immunosuppression.'},
     pmc:'(TITLE_ABS:"iPSC" OR TITLE_ABS:"stem cell" OR TITLE_ABS:"cell replacement" OR TITLE_ABS:"bemdaneprocel" OR TITLE_ABS:"transplantation") AND TITLE_ABS:"dopaminergic" AND TITLE_ABS:"Parkinson"',
     ctg:'stem cell transplantation' },
 ];
@@ -342,69 +432,67 @@ async function getTrials(tr) {
 }
 
 /* ---------- render ---------- */
-const STATUS_PILL = {
-  RECRUITING:['p-rec','מגייס'], NOT_YET_RECRUITING:['p-soon','עוד לא מגייס'],
-  ENROLLING_BY_INVITATION:['p-rec','בהזמנה'], ACTIVE_NOT_RECRUITING:['p-act','פעיל'],
-  COMPLETED:['p-done','הושלם'], TERMINATED:['p-stop','הופסק'],
-  WITHDRAWN:['p-stop','בוטל'], SUSPENDED:['p-stop','מושהה'], UNKNOWN:['p-done','לא ידוע'],
+const PILL_CLASS = {
+  RECRUITING:'p-rec', NOT_YET_RECRUITING:'p-soon', ENROLLING_BY_INVITATION:'p-rec',
+  ACTIVE_NOT_RECRUITING:'p-act', COMPLETED:'p-done', TERMINATED:'p-stop',
+  WITHDRAWN:'p-stop', SUSPENDED:'p-stop', UNKNOWN:'p-done',
 };
 
 function card(it, kind) {
-  const fresh = !seen.has(it.key);
+  const fresh = !seen.has(it.key), t = T();
   const bits = [];
-  if (fresh) bits.push('<span class="pill p-new">חדש</span>');
+  if (fresh) bits.push(`<span class="pill p-new">${esc(t.newPill)}</span>`);
   if (kind === 'trial') {
-    const [c, l] = STATUS_PILL[it.status] || ['p-done', it.status];
-    bits.push(`<span class="pill ${c}">${esc(l)}</span>`);
+    if (it.status) bits.push(`<span class="pill ${PILL_CLASS[it.status] || 'p-done'}">${esc(t.st[it.status] || it.status)}</span>`);
     if (it.phase) bits.push(`<span class="pill p-ph">${esc(it.phase)}</span>`);
     bits.push(`<code>${esc(it.nct)}</code>`);
     if (it.sponsor) bits.push(`<span class="sep">·</span><span>${esc(it.sponsor)}</span>`);
-    if (it.date) bits.push(`<span class="sep">·</span><span>התחלה ${esc(it.date)}</span>`);
+    if (it.date) bits.push(`<span class="sep">·</span><span>${esc(t.start)} ${esc(it.date)}</span>`);
   } else {
     if (it.pre) bits.push('<span class="pill p-soon">preprint</span>');
     bits.push(`<span>${esc(it.src)}</span>`);
     if (it.date) bits.push(`<span class="sep">·</span><span>${esc(it.date)}</span>`);
-    if (it.cites != null) bits.push(`<span class="sep">·</span><span>${it.cites} ציטוטים</span>`);
+    if (it.cites != null) bits.push(`<span class="sep">·</span><span>${esc(t.cites(it.cites))}</span>`);
     if (it.authors) bits.push(`<span class="sep">·</span><span>${esc(it.authors.slice(0, 70))}${it.authors.length > 70 ? '…' : ''}</span>`);
   }
   return `<article class="card${fresh ? ' fresh' : ''}" data-k="${esc(it.key)}">
     <h3 class="ttl"><a href="${esc(it.url)}" target="_blank" rel="noopener">${esc(it.title)}</a></h3>
     <div class="meta">${bits.join(' ')}</div>
-    ${it.why ? `<div class="why">${it.why}</div>` : ''}
-    ${it.abs ? `<div class="abs">${esc(it.abs)}</div><button class="more">תקציר ▾</button>` : ''}
+    ${it.why ? `<div class="why">${L(it.why)}</div>` : ''}
+    ${it.abs ? `<div class="abs">${esc(it.abs)}</div><button class="more">${esc(t.abstract)} ▾</button>` : ''}
   </article>`;
 }
 
 async function render(id) {
   active = id;
-  const tr = TRACKS.find(t => t.id === id);
-  $('#lead').innerHTML = tr.lead;
+  const tr = TRACKS.find(t => t.id === id), t = T();
+  $('#lead').innerHTML = L(tr.lead);
   $('#out').innerHTML = '<div class="skel"></div><div class="skel"></div><div class="skel"></div>';
-  $('#status').textContent = 'טוען…';
+  $('#status').textContent = t.loading;
   paintTabs();
 
   let html = '', n = 0;
 
   const section = (label, res, kind, srcName) => {
-    let h = `<h2 class="sec">${label}</h2>`;
+    let h = `<h2 class="sec">${esc(label)}</h2>`;
     if (res.status === 'fulfilled' && res.value.length) {
       h += res.value.map(x => card(x, kind)).join('');
       n += res.value.filter(x => !seen.has(x.key)).length;
     } else if (res.status === 'rejected') {
-      h += `<div class="err">${esc(srcName)} לא נגיש: ${esc(res.reason.message)}</div>`;
-    } else h += '<p class="note">אין פריטים תואמים</p>';
+      h += `<div class="err">${esc(t.unreachable(srcName, res.reason.message))}</div>`;
+    } else h += `<p class="note">${esc(t.none)}</p>`;
     return h;
   };
 
   if (tr.watch) {
     const w = await Promise.allSettled([getWatch()]);
-    html += section('מצב הניסויים המרכזיים', w[0], 'trial', 'ClinicalTrials.gov');
+    html += section(t.secWatch, w[0], 'trial', 'ClinicalTrials.gov');
   } else {
     const [pr, tri, pp, oa] = await Promise.allSettled([
       getPapers(tr), getTrials(tr), getPreprints(tr), getOpenAlex(tr)
     ]);
 
-    let h = '<h2 class="sec">ניסויים קליניים</h2>';
+    let h = `<h2 class="sec">${esc(t.secTrials)}</h2>`;
     if (tri.status === 'fulfilled' && tri.value.length) {
       const order = ['RECRUITING','NOT_YET_RECRUITING','ENROLLING_BY_INVITATION','ACTIVE_NOT_RECRUITING'];
       tri.value.sort((a, b) => {
@@ -414,26 +502,56 @@ async function render(id) {
       h += tri.value.map(x => card(x, 'trial')).join('');
       n += tri.value.filter(x => !seen.has(x.key)).length;
     } else if (tri.status === 'rejected') {
-      h += `<div class="err">ClinicalTrials.gov לא נגיש: ${esc(tri.reason.message)}</div>`;
-    } else h += '<p class="note">אין ניסויים תואמים</p>';
+      h += `<div class="err">${esc(t.unreachable('ClinicalTrials.gov', tri.reason.message))}</div>`;
+    } else h += `<p class="note">${esc(t.noTrials)}</p>`;
     html += h;
 
-    html += section('Preprints · bioRxiv / medRxiv', pp, 'paper', 'Europe PMC');
-    html += section('ספרות · Europe PMC', pr, 'paper', 'Europe PMC');
-    html += section('כיסוי רחב · OpenAlex', oa, 'paper', 'OpenAlex');
+    html += section(t.secPre,   pp, 'paper', 'Europe PMC');
+    html += section(t.secLit,   pr, 'paper', 'Europe PMC');
+    html += section(t.secBroad, oa, 'paper', 'OpenAlex');
   }
 
   $('#out').innerHTML = html;
   counts[id] = n;
   paintTabs();
-  $('#status').textContent = n ? `${n} חדשים` : 'מעודכן';
+  $('#status').textContent = n ? t.fresh(n) : t.updated;
 }
 
 function paintTabs() {
-  $('#tabs').innerHTML = TRACKS.map(t =>
-    `<button class="tab" role="tab" data-id="${t.id}" aria-selected="${t.id === active}">
-      ${esc(t.name)}${counts[t.id] ? `<span class="n">${counts[t.id]}</span>` : ''}
+  $('#tabs').innerHTML = TRACKS.map(tk =>
+    `<button class="tab" role="tab" data-id="${tk.id}" aria-selected="${tk.id === active}">
+      ${esc(L(tk.name))}${counts[tk.id] ? `<span class="n">${counts[tk.id]}</span>` : ''}
     </button>`).join('');
+}
+
+/* ---------- apply language to all static chrome ---------- */
+function applyLang() {
+  const t = T();
+  document.documentElement.lang = lang;
+  document.documentElement.dir  = lang === 'he' ? 'rtl' : 'ltr';
+  $('#langbtn').textContent = lang === 'he' ? 'EN' : 'עב';
+  $('#langbtn').setAttribute('aria-label', lang === 'he' ? 'Switch to English' : 'החלף לעברית');
+  $('#hsub').textContent      = t.sub;
+  $('#refresh').textContent   = t.refresh;
+  $('#markread').textContent  = t.markread;
+  $('#notifbtn').textContent  = t.notif;
+  $('#dlgTitle').textContent  = t.dlgTitle;
+  $('#dlgSub').textContent    = t.dlgSub;
+  $('#lab1').textContent      = t.l1;
+  $('#askperm').textContent   = t.askperm;
+  $('#lab2').textContent      = t.l2;
+  $('#ntfy').placeholder      = t.ntfyPh;
+  $('#ntfyHelp').innerHTML    = t.ntfyHelp;
+  $('#test').textContent      = t.test;
+  $('#save').textContent      = t.save;
+  $('#footSrc').innerHTML =
+    `${t.srcIntro}
+     <a href="https://clinicaltrials.gov/" target="_blank" rel="noopener">ClinicalTrials.gov</a> ·
+     <a href="https://europepmc.org/" target="_blank" rel="noopener">Europe PMC</a> ${t.srcLit} ·
+     Europe PMC <code>SRC:PPR</code> ${t.srcPre} ·
+     <a href="https://openalex.org/" target="_blank" rel="noopener">OpenAlex</a> ${t.srcBroad}.
+     ${t.footNote} <span class="pill p-new">${t.newPill}</span> ${t.footSeen}`;
+  $('#footDisc').innerHTML = t.disclaimer;
 }
 
 /* ---------- events ---------- */
@@ -455,9 +573,9 @@ $('#markread').onclick = () => {
 /* ---------- notifications ---------- */
 $('#notifbtn').onclick = () => { $('#ntfy').value = localStorage.getItem(LS_NTFY) || ''; $('#dlg').showModal(); };
 $('#askperm').onclick = async () => {
-  if (!('Notification' in window)) return alert('הדפדפן הזה לא תומך בהתראות');
+  if (!('Notification' in window)) { $('#askperm').textContent = T().noSupport; return; }
   const p = await Notification.requestPermission();
-  $('#askperm').textContent = p === 'granted' ? '✓ אושר' : 'נדחה — יש לאשר בהגדרות הדפדפן';
+  $('#askperm').textContent = p === 'granted' ? T().permOk : T().permNo;
 };
 $('#save').onclick = () => {
   const v = $('#ntfy').value.trim();
@@ -466,23 +584,31 @@ $('#save').onclick = () => {
   $('#dlg').close();
 };
 $('#test').onclick = async () => {
-  const v = $('#ntfy').value.trim();
-  if (Notification.permission === 'granted')
-    new Notification('Parkinson Monitor', { body: 'התראת דפדפן עובדת.' });
+  const v = $('#ntfy').value.trim(), t = T();
+  if ('Notification' in window && Notification.permission === 'granted')
+    new Notification('Parkinson Monitor', { body: t.testNotif });
   if (!v) return;
-  $('#test').textContent = 'שולח…';
+  $('#test').textContent = t.sending;
   try {
     await fetch('https://ntfy.sh/' + encodeURIComponent(v), {
-      method:'POST', body:'בדיקה מ-Parkinson Research Monitor',
+      method:'POST', body: t.testBody,
       headers:{ Title:'Parkinson Monitor', Tags:'test_tube' } });
-    $('#test').textContent = '✓ נשלח';
-  } catch (e) { $('#test').textContent = 'נכשל'; }
-  setTimeout(() => $('#test').textContent = 'בדיקה', 2500);
+    $('#test').textContent = t.sent;
+  } catch (e) { $('#test').textContent = t.failed; }
+  setTimeout(() => $('#test').textContent = T().test, 2500);
 };
 $('#dlg').addEventListener('click', e => { if (e.target === $('#dlg')) $('#dlg').close(); });
 
+$('#langbtn').onclick = () => {
+  lang = lang === 'he' ? 'en' : 'he';
+  try { localStorage.setItem(LS_LANG, lang); } catch {}
+  applyLang();
+  render(active);
+};
+
 /* ---------- boot ---------- */
 $('#notifbtn').classList.toggle('on', !!localStorage.getItem(LS_NTFY));
+applyLang();
 render(active);
 // חימום מניית "חדשים" לשאר הטאבים, ברקע. רק EPMC+CTG — לא לשרוף את תקציב OpenAlex.
 TRACKS.filter(t => !t.watch && t.id !== active).forEach(async (t, i) => {
