@@ -228,6 +228,7 @@
       <input id="cfgBase" type="url" autocomplete="off" spellcheck="false">
       <label id="cfgModelLab" for="cfgModel"></label>
       <input id="cfgModel" type="text" autocomplete="off" spellcheck="false">
+      <div class="row wrap" id="cfgModels"></div>
     </div>
     <div class="fld" data-for="openai">
       <label id="cfgKeyLab" for="cfgKey"></label>
@@ -317,7 +318,9 @@ const I18N = {
     cfgSaved:'✓ נשמר', cfgNeed:'צריך גם כתובת וגם סיסמה',
     cfgBad:m=>`הבדיקה נכשלה: ${m}`, cfgGood:'✓ השרת עונה',
     cfgPreLab:'קיצורי דרך', cfgPreSet:n=>`מולא עבור ${n} — עכשיו «שמור»`,
-    cfgNoModel:(m,l)=>`השרת עונה, אבל «${m}» לא ברשימת המודלים שלו. זמינים: ${l}`,
+    cfgPickModel:m=>`השרת עונה, אבל «${m}» לא קיים אצלו. בחר אחד מלמטה.`,
+    cfgModelsLab:(n,t)=>t ? `${n} מודלי שיחה זמינים (מתוך ${t}) — לחיצה בוחרת ושומרת:`
+                          : `${n} מודלי שיחה זמינים — לחיצה בוחרת ושומרת:`,
     ansSearch:'…מחפש באינטרנט', ansTrunc:'⚠ התשובה נקטעה באורך המקסימלי',
     ansRefusal:'המודל סירב לענות על זה. בנושאים ביולוגיים זה קורה — נסה לנסח את זה כשאלה על הספרות הקיימת.',
     ansErr:m=>`שגיאה: ${m}`, ansMeta:(i,o)=>`${i} טוקנים נכנסו · ${o} יצאו`,
@@ -377,7 +380,9 @@ const I18N = {
     cfgSaved:'✓ saved', cfgNeed:'Needs both a URL and a passphrase',
     cfgBad:m=>`Test failed: ${m}`, cfgGood:'✓ the server responds',
     cfgPreLab:'Shortcuts', cfgPreSet:n=>`Filled in for ${n} — now «Save»`,
-    cfgNoModel:(m,l)=>`The server responds, but «${m}» is not in its model list. Available: ${l}`,
+    cfgPickModel:m=>`The server responds, but «${m}» does not exist there. Pick one below.`,
+    cfgModelsLab:(n,t)=>t ? `${n} chat models available (of ${t}) — tap to select and save:`
+                          : `${n} chat models available — tap to select and save:`,
     ansSearch:'…searching the web', ansTrunc:'⚠ answer cut off at the length limit',
     ansRefusal:'The model declined this one. That happens on biological topics — try phrasing it as a question about the published literature.',
     ansErr:m=>`Error: ${m}`, ansMeta:(i,o)=>`${i} tokens in · ${o} out`,
@@ -1286,7 +1291,7 @@ function paintAskState() {
 /* קיצורי דרך לשירותים הנפוצים. שמות המודלים של השירותים משתנים מדי כמה חודשים,
    ולכן «בדוק» שולף את הרשימה החיה במקום להסתמך על מה שכתוב כאן. */
 const PRESETS = [
-  { n:'Groq',       base:'https://api.groq.com/openai/v1',  model:'llama-3.3-70b-versatile' },
+  { n:'Groq',       base:'https://api.groq.com/openai/v1',  model:'openai/gpt-oss-120b' },
   { n:'OpenRouter', base:'https://openrouter.ai/api/v1',    model:'meta-llama/llama-3.3-70b-instruct:free' },
   { n:'ChatGPT',    base:'https://api.openai.com/v1',       model:'gpt-4o-mini' },
   { n:'LM Studio',  base:'http://localhost:1234/v1',        model:'local-model' },
@@ -1305,7 +1310,27 @@ $('#cfgPresets').addEventListener('click', e => {
   $('#cfgState').textContent = T().cfgPreSet(p.n);
 });
 
-$('#cfgProv').onchange = syncCfgFields;
+/* אחרי «בדוק»: המודלים הזמינים כלחיצה אחת, במקום להקליד שם ביד */
+function paintModelList(chat, total) {
+  const box = $('#cfgModels');
+  if (!chat.length) { box.innerHTML = ''; return; }
+  box.innerHTML = `<p style="flex:1 0 100%;font-size:11px;color:var(--faint);margin:2px 0 0">`
+    + `${esc(T().cfgModelsLab(chat.length, total))}</p>`
+    + chat.map(n => `<button class="btn" type="button" data-m="${esc(n)}"`
+        + `${n === AI.model ? ' style="border-color:var(--acc);color:#9fd0ff"' : ''}>${esc(n)}</button>`).join('');
+}
+$('#cfgModels').addEventListener('click', e => {
+  const b = e.target.closest('button[data-m]');
+  if (!b) return;
+  $('#cfgModel').value = b.dataset.m;
+  if (saveCfg()) {                       // בחירה = שמירה, בלי צעד נוסף
+    $('#cfgState').textContent = `${T().cfgGood} · ${AI.model}`;
+    paintModelList([...$('#cfgModels').querySelectorAll('button[data-m]')].map(x => x.dataset.m),
+                   null);
+  }
+});
+
+$('#cfgProv').onchange = () => { $('#cfgModels').innerHTML = ''; syncCfgFields(); };
 $('#cfgSave').onclick  = () => { if (saveCfg()) flash('#cfgSave', T().cfgSaved, T().cfgSave); };
 $('#cfgClear').onclick = () => {
   AI = { prov:'off' };
@@ -1327,8 +1352,12 @@ $('#cfgTest').onclick = async () => {
     // שמות מודלים משתנים אצל השירותים; מראים את הרשימה החיה כדי לא לנחש
     const names = AI.prov === 'ollama' ? (d.models || []).map(m => m.name)
                 : AI.prov === 'openai' ? (d.data || []).map(m => m.id) : [];
+    // רשימת ה-/models מחזירה גם מסנני בטיחות, תמלול והקראה — אלה לא עונים על שאלות
+    const NOT_CHAT = /guard|safeguard|whisper|\btts\b|orpheus|embed|moderation|rerank|playai|vision-ocr|stt/i;
+    const chat = names.filter(n => !NOT_CHAT.test(n)).sort();
+    paintModelList(chat, names.length);
     if (names.length && !names.includes(AI.model)) {
-      $('#cfgState').textContent = t.cfgNoModel(AI.model, names.slice(0, 6).join(', '));
+      $('#cfgState').textContent = t.cfgPickModel(AI.model);
     } else {
       $('#cfgState').textContent = names.length ? `${t.cfgGood} · ${AI.model}` : t.cfgGood;
     }
