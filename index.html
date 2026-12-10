@@ -97,7 +97,20 @@
   label{display:block;font-size:12px;color:var(--dim);margin:12px 0 5px;font-weight:500}
   input[type=text]{width:100%;background:#0a1118;border:1px solid var(--line);color:var(--txt);
     border-radius:8px;padding:9px 11px;font:13px/1.4 inherit}
-  input[type=text]:focus{outline:none;border-color:var(--acc)}
+  input[type=text]:focus,textarea:focus{outline:none;border-color:var(--acc)}
+  textarea{width:100%;background:#0a1118;border:1px solid var(--line);color:var(--txt);
+    border-radius:8px;padding:10px 11px;font:13.5px/1.55 inherit;resize:vertical;min-height:84px}
+  .ctxnote{font-size:11.5px;color:var(--ok);margin:8px 0 0}
+  .asknote{font-size:11.5px;color:var(--faint);margin:14px 0 0;border-top:1px solid var(--line);
+    padding-top:11px}
+  .asknote b{color:var(--dim)}
+  #askLogWrap{margin-top:14px;border-top:1px solid var(--line);padding-top:11px}
+  #askLog{max-height:150px;overflow-y:auto;font-size:12px;color:var(--dim)}
+  #askLog .q{padding:6px 9px;background:var(--panel2);border-radius:7px;margin-bottom:5px;
+    border-inline-start:2px solid var(--line)}
+  #askLog .q time{display:block;font-size:10px;color:var(--faint);margin-top:3px}
+  a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+  a.btn:hover{text-decoration:none}
   .row{display:flex;gap:8px;margin-top:16px}
   .row .btn{flex:1;text-align:center;padding:9px}
   .btn.pri{background:var(--acc);border-color:var(--acc);color:#06121f;font-weight:600}
@@ -119,6 +132,7 @@
     <button class="btn" id="refresh"></button>
     <button class="btn" id="markread"></button>
     <button class="btn" id="notifbtn"></button>
+    <button class="btn pri" id="askbtn"></button>
     <span class="spacer"></span>
     <span class="sub" id="status"></span>
   </div>
@@ -134,6 +148,23 @@
   <br><br>
   <span id="footDisc"></span>
 </footer>
+
+<dialog id="askdlg"><div class="dlg">
+  <h3 id="askTitle"></h3>
+  <p id="askSub"></p>
+  <textarea id="askq" rows="4"></textarea>
+  <p class="ctxnote" id="askCtx"></p>
+  <div class="row">
+    <button class="btn" id="askcopy"></button>
+    <a class="btn pri" id="askopen" href="https://claude.ai/new" target="_blank" rel="noopener"></a>
+  </div>
+  <p class="asknote" id="askWhy"></p>
+  <div id="askLogWrap">
+    <label id="askLogLab"></label>
+    <div id="askLog"></div>
+    <button class="btn" id="askclear" style="margin-top:8px;font-size:11px"></button>
+  </div>
+</div></dialog>
 
 <dialog id="dlg"><div class="dlg">
   <h3 id="dlgTitle"></h3>
@@ -174,6 +205,13 @@ const I18N = {
     l2:'2 · ntfy.sh — דחיפה אמיתית גם כשסגור',
     ntfyPh:'שם topic ייחודי, למשל parkinson-a7f3k9x2',
     ntfyHelp:'התקן את אפליקציית <a href="https://ntfy.sh/" target="_blank" rel="noopener">ntfy</a> (Android/iOS), הירשם לאותו topic, והסקריפט היומי ישלח לשם. <b>כל מי שיודע את שם ה-topic יכול לקרוא ולכתוב אליו</b> — בחר מחרוזת ארוכה ואקראית.',
+    ask:'💬 שאל', askTitle:'שאל שאלה על המחקר',
+    askSub:'בונה פרומפט עם ההקשר של מה שאתה רואה כרגע — הקטגוריה, הפריטים על המסך, והשאלה שלך. מעתיק אותו, ואתה מדביק אותו ב-Claude.',
+    askPh:'למשל: למה DRD2 מעולם לא הגיע לקליניקה? · מה ההבדל בין KL002 ל-ProSavin? · תסביר מה זה אוטורצפטור',
+    askWhy:'<b>למה לא צ\'אט ישר בדף?</b> הדף סטטי וה-repo ציבורי — מפתח API בתוכו היה נגנב תוך שעות. צ\'אט אמיתי דורש שרת ביניים שמחזיק את המפתח. ראה <code>docs/08-adding-a-backend.md</code>.',
+    askCopy:'העתק פרומפט', askCopied:'✓ הועתק — הדבק ב-Claude', askOpen:'פתח את Claude',
+    askCtx:n=>`כולל הקשר: ${n} פריטים מהמסך`, askEmpty:'כתוב שאלה קודם',
+    askLog:'שאלות שרשמת', askLogEmpty:'עוד לא רשמת שאלות', askClear:'נקה',
     test:'בדיקה', save:'שמור', sending:'שולח…', sent:'✓ נשלח', failed:'נכשל',
     testBody:'בדיקה מ-Parkinson Research Monitor', testNotif:'התראת דפדפן עובדת.',
     srcIntro:'ארבעה מקורות:', srcLit:'(ספרות)', srcPre:'(preprints מ-bioRxiv/medRxiv)',
@@ -201,6 +239,13 @@ const I18N = {
     l2:'2 · ntfy.sh — real push, even when closed',
     ntfyPh:'unique topic name, e.g. parkinson-a7f3k9x2',
     ntfyHelp:'Install the <a href="https://ntfy.sh/" target="_blank" rel="noopener">ntfy</a> app (Android/iOS), subscribe to the same topic, and the daily script will push there. <b>Anyone who knows the topic name can read and write to it</b> — pick a long random string.',
+    ask:'💬 Ask', askTitle:'Ask a question about the research',
+    askSub:'Builds a prompt carrying the context of what you are looking at — the track, the items on screen, and your question. Copy it, then paste it into Claude.',
+    askPh:'e.g. Why did DRD2 never reach the clinic? · How does KL002 differ from ProSavin? · Explain what an autoreceptor is',
+    askWhy:'<b>Why not chat directly in the page?</b> The page is static and the repo is public — an API key inside it would be stolen within hours. Real chat needs an intermediary server holding the key. See <code>docs/08-adding-a-backend.md</code>.',
+    askCopy:'Copy prompt', askCopied:'✓ Copied — paste into Claude', askOpen:'Open Claude',
+    askCtx:n=>`Includes context: ${n} items on screen`, askEmpty:'Write a question first',
+    askLog:'Questions you logged', askLogEmpty:'No questions logged yet', askClear:'Clear',
     test:'Test', save:'Save', sending:'Sending…', sent:'✓ Sent', failed:'Failed',
     testBody:'Test from Parkinson Research Monitor', testNotif:'Browser notifications work.',
     srcIntro:'Four sources:', srcLit:'(literature)', srcPre:'(preprints from bioRxiv/medRxiv)',
@@ -544,6 +589,13 @@ function applyLang() {
   $('#ntfyHelp').innerHTML    = t.ntfyHelp;
   $('#test').textContent      = t.test;
   $('#save').textContent      = t.save;
+  $('#askbtn').textContent    = t.ask;
+  $('#askTitle').textContent  = t.askTitle;
+  $('#askSub').textContent    = t.askSub;
+  $('#askq').placeholder      = t.askPh;
+  $('#askWhy').innerHTML      = t.askWhy;
+  $('#askcopy').textContent   = t.askCopy;
+  $('#askopen').textContent   = t.askOpen;
   $('#footSrc').innerHTML =
     `${t.srcIntro}
      <a href="https://clinicaltrials.gov/" target="_blank" rel="noopener">ClinicalTrials.gov</a> ·
@@ -598,6 +650,98 @@ $('#test').onclick = async () => {
   setTimeout(() => $('#test').textContent = T().test, 2500);
 };
 $('#dlg').addEventListener('click', e => { if (e.target === $('#dlg')) $('#dlg').close(); });
+
+/* ---------- ask: build a context-carrying prompt ---------- */
+const LS_ASKED = 'pdmon.asked.v1';
+const asked = () => { try { return JSON.parse(localStorage.getItem(LS_ASKED) || '[]'); } catch { return []; } };
+
+/* ההקשר שהפרומפט נושא: הקטגוריה הנוכחית + מה שמוצג על המסך */
+function buildPrompt(q) {
+  const tr = TRACKS.find(t => t.id === active);
+  const cards = [...document.querySelectorAll('#out .card')].slice(0, 25).map(c => {
+    const title = c.querySelector('.ttl')?.textContent.trim() || '';
+    const meta  = c.querySelector('.meta')?.textContent.replace(/\s+/g, ' ').trim() || '';
+    return `- ${title}\n  (${meta})`;
+  });
+  const leadText = (L(tr.lead) || '').replace(/<[^>]+>/g, '');
+
+  return [
+    `I am researching gene therapy for Parkinson's disease — specifically gene combinations`,
+    `that could make cells produce dopamine in a regulated way. This is literature research`,
+    `for understanding, not a plan to perform any laboratory work.`,
+    ``,
+    `My question:`,
+    q.trim(),
+    ``,
+    `--- Context: what I am currently looking at ---`,
+    `Research track: ${L(tr.name)}`,
+    `Track framing: ${leadText}`,
+    ``,
+    cards.length ? `Items on screen (${cards.length}):\n${cards.join('\n')}` : `(no items loaded)`,
+    ``,
+    `--- Background from my project so far ---`,
+    `The dopamine synthesis chain is GCH1 (makes the BH4 cofactor) -> TH (tyrosine to L-DOPA)`,
+    `-> AADC (L-DOPA to dopamine) -> VMAT2 (vesicular packaging).`,
+    `Clinical history: AADC alone is the most successful approach but still needs oral L-DOPA.`,
+    `TH+AADC+GCH1 (ProSavin) was safe but modest; the higher-potency version AXO-Lenti-PD was`,
+    `terminated, which argues the barrier is not production volume. KL002 is now retrying the`,
+    `same triple in a different vector.`,
+    `My central finding: serotonergic neurons natively carry AADC and VMAT2, so they already`,
+    `convert L-DOPA to dopamine, store it and release it — and the result is L-DOPA-induced`,
+    `dyskinesia, because they lack dopamine autoregulation. A healthy dopaminergic neuron has`,
+    `three brakes: the DRD2 autoreceptor, DAT reuptake, and dopamine feedback onto TH's`,
+    `N-terminal domain. Clinical constructs used a truncated TH with that domain deliberately`,
+    `removed, and included neither of the other two. Sellnow et al. 2019 expressed DRD2`,
+    `ectopically in rat dorsal raphe and blocked dyskinesia. Three chemogenetic trials`,
+    `(hM4Di + ultra-low-dose clozapine) open in 2026, which is also a control-layer answer.`,
+    ``,
+    `Please answer with citations I can verify, flag where the evidence is contested or thin,`,
+    `and tell me plainly if my framing above is wrong.`,
+  ].join('\n');
+}
+
+$('#askbtn').onclick = () => {
+  renderAskLog();
+  $('#askCtx').textContent = T().askCtx(document.querySelectorAll('#out .card').length);
+  $('#askdlg').showModal();
+  $('#askq').focus();
+};
+
+function renderAskLog() {
+  const list = asked(), t = T();
+  $('#askLogLab').textContent = t.askLog;
+  $('#askclear').textContent  = t.askClear;
+  $('#askLog').innerHTML = list.length
+    ? list.slice().reverse().map(a =>
+        `<div class="q">${esc(a.q)}<time>${esc(a.at)} · ${esc(a.track)}</time></div>`).join('')
+    : `<p class="note" style="padding:6px">${esc(t.askLogEmpty)}</p>`;
+  $('#askLogWrap').style.display = '';
+}
+
+$('#askcopy').onclick = async () => {
+  const q = $('#askq').value.trim(), t = T();
+  if (!q) { $('#askcopy').textContent = t.askEmpty; setTimeout(() => $('#askcopy').textContent = T().askCopy, 2000); return; }
+  const prompt = buildPrompt(q);
+  try {
+    await navigator.clipboard.writeText(prompt);
+    $('#askcopy').textContent = t.askCopied;
+  } catch {
+    // clipboard refused: fall back to selecting the text so the viewer can copy it
+    $('#askq').value = prompt; $('#askq').select();
+    $('#askcopy').textContent = t.askCopied;
+  }
+  const list = asked();
+  list.push({ q, at: new Date().toISOString().slice(0, 16).replace('T', ' '), track: L(TRACKS.find(x => x.id === active).name) });
+  try { localStorage.setItem(LS_ASKED, JSON.stringify(list.slice(-50))); } catch {}
+  renderAskLog();
+  setTimeout(() => $('#askcopy').textContent = T().askCopy, 3000);
+};
+
+$('#askclear').onclick = () => {
+  try { localStorage.removeItem(LS_ASKED); } catch {}
+  renderAskLog();
+};
+$('#askdlg').addEventListener('click', e => { if (e.target === $('#askdlg')) $('#askdlg').close(); });
 
 $('#langbtn').onclick = () => {
   lang = lang === 'he' ? 'en' : 'he';
